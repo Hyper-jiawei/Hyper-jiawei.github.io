@@ -12,7 +12,9 @@ let editing, historyData, historyVersion=0, historyLoading=false;
 const photoSize=p=>p.blob?.size??p.remote?.size??0;
 const pickers={files:'single',folder:'folder',albumFiles:'album'};
 const vault=connectionVault();
-let connectionVersion=0, authWrites=Promise.resolve();
+let connectionVersion=0, connecting=false, authWrites=Promise.resolve();
+function connectionState(text,state){$('connection').textContent=text;$('connection').dataset.state=state;}
+const scrollToEditor=()=>$('editor').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
 const updateSaved=fn=>authWrites=authWrites.catch(()=>{}).then(fn);
 const fields=['categories','description'];
 const status=(text,error=false)=>{ $('status').textContent=text; $('status').className=error?'error':''; };
@@ -22,13 +24,16 @@ const album=()=>({
   description:!editing&&selection.kind==='single'?(photos[0]?.description??''):$('description').value,
   showPalette:editing?editing.album.showPalette:true,
 });
-const run=fn=>async()=>{if(busy||reading||historyLoading)return;try{await fn();}catch(e){status(e.message,true);}};
+const run=fn=>async()=>{if(busy||reading||historyLoading||connecting)return;try{await fn();}catch(e){status(e.message,true);}};
 function updateControls(){
-  const locked=busy||reading||historyLoading;
+  const locked=busy||reading||historyLoading||connecting;
   for(const id of ['generate','downloadConfig','saveDraft','publish'])$(id).disabled=locked||!photos.length;
   $('saveDraft').disabled||=!!editing;
-  $('publish').textContent=editing?'保存专辑修改 ↗':'发布到 Gallery ↗';
-  for(const id of [...Object.keys(pickers),'restore','cancelEdit'])$(id).disabled=locked;
+  $('publish').textContent=busy?'正在提交…':reading?'读取照片…':editing?'保存专辑修改':'发布作品';
+  $('connect').textContent=connecting?'验证连接中…':api?'重新连接':'连接 Cloudflare';
+  $('disconnect').hidden=!api&&!connecting;
+  $('workspace').setAttribute('aria-busy',String(busy||reading));
+  for(const id of [...Object.keys(pickers),'restore','cancelEdit','clearDraft','token','remember'])$(id).disabled=locked;
   $('addPhotos').disabled=locked||!editing||!api;
   $('allowUpdate').disabled=locked||!!editing;
   $('refreshAlbums').disabled=locked||!api;
@@ -44,7 +49,7 @@ function applySelection(next, items){
 }
 function render(){
   const single=!editing&&selection.kind==='single', current=album();
-  $('editor').hidden=!photos.length&&!editing;$('albumExtras').hidden=single;$('editActions').hidden=!editing;
+  $('editor').hidden=!photos.length&&!editing;$('emptyEditor').hidden=photos.length>0||!!editing;$('albumExtras').hidden=single;$('editActions').hidden=!editing;
   $('editorTitle').textContent=editing?'编辑往期专辑':single?'单张照片':'专辑照片';
   $('selectionTitle').textContent=single?'':current.title;
   const dateLabel={folder:'文件夹名称',photo:single?'照片元数据':'最早的照片日期',draft:'原草稿',published:'原专辑日期'}[current.dateSource];
@@ -67,10 +72,10 @@ function render(){
       if(single&&key==='cover')continue;
       const label=document.createElement('label');label.className='check';const check=document.createElement('input');check.type=type;check.name=key==='cover'?'cover':'featured-'+i;check.checked=!!p[key];check.onchange=()=>{if(key==='cover')photos.forEach(x=>x.cover=false);p[key]=check.checked;resetConfig();};label.append(check,document.createTextNode(text));checks.append(label);
     }
-    card.append(checks);const controls=document.createElement('div');controls.className='controls';
-    for(const [text,fn,disabled] of [['↑',()=>{[photos[i-1],photos[i]]=[photos[i],photos[i-1]];},i===0],['↓',()=>{[photos[i+1],photos[i]]=[photos[i],photos[i+1]];},i===photos.length-1],['移除',()=>{photos.splice(i,1);if(!photos.some(x=>x.cover)&&photos[0])photos[0].cover=true;},false]]){if(single&&text!=='移除')continue;const b=document.createElement('button');b.textContent=text;b.disabled=disabled;b.dataset.boundary=String(disabled);b.onclick=()=>{fn();resetConfig();render();};controls.append(b);}card.append(controls);$('photos').append(card);
+    card.append(checks);const controls=document.createElement('div');controls.className='controls photo-actions';
+    for(const [text,fn,disabled] of [['↑',()=>{[photos[i-1],photos[i]]=[photos[i],photos[i-1]];},i===0],['↓',()=>{[photos[i+1],photos[i]]=[photos[i],photos[i+1]];},i===photos.length-1],['移除',()=>{photos.splice(i,1);if(!photos.some(x=>x.cover)&&photos[0])photos[0].cover=true;},false]]){if(single&&text!=='移除')continue;const b=document.createElement('button');if(text==='移除')b.textContent=text;else{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('d',text==='↑'?'M12 19V5m-6 6 6-6 6 6':'M12 5v14m-6-6 6 6 6-6');svg.append(path);b.append(svg);}b.setAttribute('aria-label',`${text==='↑'?'上移':text==='↓'?'下移':'移除'}照片 ${photoTitle(p.file)}`);if(text==='移除')b.className='quiet danger';b.disabled=disabled;b.dataset.boundary=String(disabled);b.onclick=()=>{fn();resetConfig();render();};controls.append(b);}card.append(controls);$('photos').append(card);
   });
-  $('count').textContent=photos.length+' 张';$('total').textContent=photos.length?`${photos.length} 张 · ${(photos.reduce((n,p)=>n+photoSize(p),0)/1024**2).toFixed(1)} MiB`:'原图直传 · iPhone / Mac';
+  $('count').textContent=photos.length+' 张';$('total').textContent=photos.length?`${photos.length} 张 · ${(photos.reduce((n,p)=>n+photoSize(p),0)/1024**2).toFixed(1)} MiB`:'尚未选择照片';
   updateControls();
 }
 function invalidateHistory(){
@@ -122,7 +127,7 @@ async function openAlbum(entry){
     $('allowUpdate').checked=true;render();
     $('historyStatus').textContent=`已打开「${result.album.title}」，修改后点击「保存专辑修改」。`;
     status('旧照片已保留。添加、移除或修改描述后，点击保存才会更新 Cloudflare 存储。');
-    $('editor').scrollIntoView({behavior:'smooth',block:'start'});
+    scrollToEditor();
   }finally{if(version===historyVersion){historyLoading=false;updateControls();}}
 }
 async function removeAlbum(entry){
@@ -130,7 +135,7 @@ async function removeAlbum(entry){
   const answer=prompt(`删除「${entry.title}」将从 Cloudflare R2 存储中永久移除 albums/${entry.slug}/ 整个目录，包括全部原图，无法恢复。\n\n请输入专辑目录 ${entry.slug} 确认删除：`);
   if(answer===null)return;
   if(answer!==entry.slug)throw Error('输入与专辑目录不一致，未删除任何内容');
-  busy=true;document.querySelectorAll('button,input,textarea,select').forEach(e=>e.disabled=true);
+  busy=true;updateControls();document.querySelectorAll('button,input,textarea,select').forEach(e=>e.disabled=true);
   try{
     await deleteAlbum(api,{settings:historyData.settings,album:entry});
     if(editing?.album.slug===entry.slug)applySelection({kind:'single'},[]);
@@ -179,39 +184,41 @@ async function connectToken(token, version, automatic=false) {
       const remember=$('remember').checked;
       await updateSaved(async()=>{if(version===connectionVersion)await (remember?vault.save(token):vault.clear());});
     } catch {
-      if(version===connectionVersion){$('connection').textContent='已连接（仅本次）';status('Cloudflare 已连接，但此浏览器无法保存连接。请检查是否为私密模式或存储空间不足。',true);void refreshAlbums();}
+      if(version===connectionVersion){connectionState('已连接（仅本次）','connected');status('Cloudflare 已连接，但此浏览器无法保存连接。请检查是否为私密模式或存储空间不足。',true);void refreshAlbums();}
       return;
     }
   }
   if(version!==connectionVersion)return;
-  $('connection').textContent='Cloudflare 已连接';
+  connectionState('已连接','connected');$('cloudConnection').open=false;
   status(automatic?'已自动恢复连接；发布前会检查写入权限。':$('remember').checked?'已连接并记住此设备。':'已连接，仅本次有效。');
   void refreshAlbums();
 }
 $('connect').onclick=run(async()=>{
   const token=$('token').value.trim();if(!token)throw Error('请先填写发布令牌');
-  const version=++connectionVersion;api=undefined;invalidateHistory();
-  try{await connectToken(token,version);}catch(error){if(version===connectionVersion){api=undefined;invalidateHistory();$('connection').textContent='连接失败';throw error;}}
+  const version=++connectionVersion;api=undefined;connecting=true;connectionState('正在验证…','connecting');invalidateHistory();
+  try{await connectToken(token,version);}catch(error){if(version===connectionVersion){api=undefined;invalidateHistory();connectionState('连接失败','error');throw error;}}
+  finally{if(version===connectionVersion){connecting=false;updateControls();}}
 });
 $('disconnect').onclick=async()=>{
   if(busy)return;
-  ++connectionVersion;api=undefined;invalidateHistory();$('token').value='';$('connection').textContent='未连接';
+  ++connectionVersion;api=undefined;connecting=false;invalidateHistory();$('token').value='';connectionState('未连接','disconnected');$('cloudConnection').open=true;
   try{await updateSaved(()=>vault.clear());status('已断开，并清除此设备保存的连接。');}catch(error){status(error.message,true);}
 };
 async function restoreConnection(){
   const version=connectionVersion;
   try{
     const token=await vault.read();if(!token||version!==connectionVersion)return;
-    $('connection').textContent='正在自动连接…';
+    connecting=true;connectionState('正在自动连接…','connecting');updateControls();
     await connectToken(token,version,true);
   }catch{
     if(version!==connectionVersion)return;
-    api=undefined;invalidateHistory();$('connection').textContent='请重新连接';
+    api=undefined;invalidateHistory();connectionState('请重新连接','error');$('cloudConnection').open=true;
     status('自动连接未成功：请检查网络，或令牌是否已更换。可以重新填写令牌连接。',true);
-  }
+  }finally{if(version===connectionVersion){connecting=false;updateControls();}}
 }
+render();
 void restoreConnection();
-function generateConfig(){return $('config').textContent=editing?editConfig(editing,album(),photos,dumpYaml):configFor(album(),photos);}
+function generateConfig(){$('configDetails').open=true;return $('config').textContent=editing?editConfig(editing,album(),photos,dumpYaml):configFor(album(),photos);}
 $('generate').onclick=run(async()=>{generateConfig();status('配置已生成，未上传照片。');});
 function saveFile(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 $('downloadConfig').onclick=run(async()=>{saveFile(new Blob([generateConfig()],{type:'text/plain;charset=utf-8'}),'index.md');});
@@ -236,7 +243,7 @@ $('publish').onclick=run(async()=>{
   const current=album(),previous=editing;
   const message=previous?`将「${current.title}」保存为 ${photos.length} 张照片，更新 Cloudflare R2 中的 albums/${current.slug}/。保留的旧照片无需重新上传，移除的照片将从云端存储删除。是否继续？`:`将「${current.title}」的 ${photos.length} 张原图和配置上传到 Cloudflare R2 的 albums/${current.slug}/。是否继续？`;
   if(!confirm(message))return;
-  busy=true;document.querySelectorAll('button,input,textarea,select').forEach(e=>e.disabled=true);let wake;
+  busy=true;updateControls();document.querySelectorAll('button,input,textarea,select').forEach(e=>e.disabled=true);let wake;
   const before=e=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',before);
   try{
     try{wake=await navigator.wakeLock?.request('screen');}catch{}

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#faf9f5">
+  <meta name="theme-color" content="#f7f6f2">
   <meta name="robots" content="noindex,nofollow">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Gallery 发布">
@@ -12,94 +12,112 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon.png">
   <link rel="stylesheet" href="./style.css">
-  <title>Hyper · Gallery 发布</title>
+  <title>发布作品 · Hyper</title>
 </head>
 <body>
-  <header class="site-header"><div class="wrap"><a href="../">← Gallery</a><span>HYPER / PUBLISH</span></div></header>
+  <a class="skip-link" href="#workspace">跳到作品编辑</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../" aria-label="Hyper 图库首页">Hyper<span class="brand-divider" aria-hidden="true"></span><span>发布工作台</span></a>
+      <a class="gallery-link" href="../">查看图库<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
+    </div>
+  </header>
   <main class="wrap">
-    <section class="intro">
-      <p class="eyebrow">GALLERY 发布工作台</p>
-      <h1>把此刻，留进相册。</h1>
-      <p class="muted">从 iPhone 或 Mac 选择原图，标题与日期自动带出。</p>
-    </section>
+    <div class="intro">
+      <div><h1>发布作品</h1><p>选好照片，写下这一刻。</p></div>
+      <p class="local-note"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>点击发布前，照片只在本机</p>
+    </div>
+    <div class="workbench">
+      <div id="workspace" class="workspace" tabindex="-1">
+        <section class="stage selection-stage" aria-labelledby="selectHeading">
+          <div class="section-title"><h2 id="selectHeading"><span class="step">1</span>选择照片</h2><span id="count">0 张</span></div>
+          <div class="pickers">
+            <label class="picker">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 16 5-5 4 4 4-4 5 5"/></svg>
+              <span><strong>发布单张</strong><small>选择一张原图</small></span>
+              <input id="files" aria-label="发布单张" type="file" accept="image/*,.heic,.heif,.tif,.tiff">
+            </label>
+            <label class="picker">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+              <span><strong>选择专辑文件夹</strong><small>一次整理多张照片</small></span>
+              <input id="folder" aria-label="选择专辑文件夹" type="file" webkitdirectory>
+            </label>
+          </div>
+          <div class="selection-tools">
+            <details class="inline-details">
+              <summary>也可以多选照片</summary>
+              <label class="picker compact"><span><strong>选择多张照片</strong><small>用第一张照片名称生成专辑名</small></span><input id="albumFiles" aria-label="改为多选照片" type="file" accept="image/*,.heic,.heif,.tif,.tiff" multiple></label>
+            </details>
+            <button id="restore" class="quiet">恢复本机草稿</button>
+          </div>
+          <p class="hint">支持 JPEG、PNG、WebP、HEIC、TIFF。文件夹只读取顶层照片，标题与日期自动识别。</p>
+        </section>
 
-    <section class="panel">
-      <div class="section-title"><h2>选择作品</h2><span id="count">0 张</span></div>
-      <div class="twocol">
-        <label class="picker"><strong>发布单张</strong><small>从照片或文件中选择</small><input id="files" aria-label="发布单张" type="file" accept="image/*,.heic,.heif,.tif,.tiff"></label>
-        <label class="picker"><strong>选择专辑文件夹</strong><small>读取文件夹内的照片</small><input id="folder" aria-label="选择专辑文件夹" type="file" webkitdirectory></label>
+        <section class="stage editor-stage" aria-label="整理内容">
+          <div id="emptyEditor" class="empty-editor">
+            <h2 id="contentHeading"><span class="step">2</span>整理内容</h2>
+            <div class="empty-copy"><p>照片选好后，会出现在这里。</p><span>添加描述、选择封面，让作品准备好与人见面。</span></div>
+          </div>
+          <div id="editor" hidden>
+            <div class="section-title"><h2><span class="step">2</span><span id="editorTitle">照片与文案</span></h2><span id="selectionDate" role="status"></span></div>
+            <p id="selectionTitle" class="selection-title"></p>
+            <div id="editActions" hidden>
+              <p class="hint">旧照片不会重复上传。添加或移除照片后，点击保存才会更新云端。</p>
+              <div class="edit-tools"><label class="picker compact"><span><strong>向专辑添加照片</strong><small>支持多选，保留原有照片</small></span><input id="addPhotos" aria-label="向专辑添加照片" type="file" accept="image/*,.heic,.heif,.tif,.tiff" multiple></label><button id="cancelEdit" class="quiet">取消编辑</button></div>
+            </div>
+            <details id="albumExtras" class="inline-details" hidden>
+              <summary>专辑分类与简介</summary>
+              <label>分类<input id="categories" placeholder="例如：街拍，人文"></label>
+              <label>专辑简介<textarea id="description" rows="3" placeholder="写下这组照片的故事（可选）"></textarea></label>
+            </details>
+            <div id="photos"></div>
+          </div>
+        </section>
+
+        <section class="stage review-stage" aria-labelledby="reviewHeading">
+          <div class="section-title"><h2 id="reviewHeading"><span class="step">3</span>检查与发布</h2><span>原图直传</span></div>
+          <p class="hint">确认照片和文案后，点击底部发布。也可以先保存草稿，稍后继续。</p>
+          <div class="actions"><button id="saveDraft" class="quiet" disabled>保存本机草稿</button><button id="generate" class="quiet" disabled>生成配置文件</button></div>
+          <details id="configDetails" class="inline-details">
+            <summary>配置预览与同名更新</summary>
+            <pre id="config">生成后显示配置</pre>
+            <button id="downloadConfig" class="quiet" disabled>下载 index.md</button>
+            <label class="check"><input id="allowUpdate" type="checkbox">更新同名作品</label>
+            <p class="hint warning">更新时请选齐要保留的照片，未选中的旧照片将从云端移除。</p>
+          </details>
+          <div id="links"></div>
+        </section>
       </div>
-      <details class="inline-details">
-        <summary>浏览器不能选文件夹？</summary>
-        <label class="picker"><strong>改为多选照片</strong><input id="albumFiles" aria-label="改为多选照片" type="file" accept="image/*,.heic,.heif,.tif,.tiff" multiple></label>
-        <p class="muted">没有文件夹名称时，用第一张照片的名称生成专辑名。</p>
-      </details>
-      <p class="muted">仅收录文件夹顶层的照片。iPhone 建议从「文件」选择命名好的原图，以保留格式和拍摄日期。</p>
-      <button id="restore" class="quiet">恢复本机草稿</button>
-    </section>
 
-    <section id="history" class="panel">
-      <div class="section-title"><h2>往期专辑</h2><button id="refreshAlbums" class="quiet" disabled>刷新列表</button></div>
-      <p id="historyStatus" class="muted" role="status" aria-live="polite">连接发布令牌并通过写入权限检查后，才能读取和管理专辑。</p>
-      <div id="albumList"></div>
-      <p class="muted">列表读取 Cloudflare R2 中的专辑。编辑或删除会直接更新云端存储；删除整个专辑不可恢复，请谨慎操作。</p>
-    </section>
-
-    <section id="editor" class="panel" hidden>
-      <div class="section-title"><h2 id="editorTitle">照片与文案</h2><span id="selectionDate" role="status"></span></div>
-      <p id="selectionTitle" class="selection-title"></p>
-      <div id="editActions" hidden>
-        <p class="muted">旧照片无需重新上传。移除只影响本次保存后的版本；专辑名称、日期及其他原有设置保持不变。</p>
-        <label class="picker"><strong>向专辑添加照片</strong><small>支持多选，原有照片会保留</small><input id="addPhotos" aria-label="向专辑添加照片" type="file" accept="image/*,.heic,.heif,.tif,.tiff" multiple></label>
-        <button id="cancelEdit" class="quiet">取消编辑</button>
-      </div>
-      <details id="albumExtras" class="inline-details" hidden>
-        <summary>添加专辑分类或简介（可选）</summary>
-        <label>分类<input id="categories" placeholder="街拍，人文"></label>
-        <label>专辑简介<textarea id="description" rows="3"></textarea></label>
-      </details>
-      <div id="photos"></div>
-    </section>
-
-    <section class="panel">
-      <h2>检查与发布</h2>
-      <div class="actions"><button id="generate" disabled>生成配置文件</button><button id="saveDraft" class="quiet" disabled>保存本机草稿</button></div>
-      <details class="inline-details">
-        <summary>查看配置与更新选项</summary>
-        <pre id="config">生成后显示配置</pre>
-        <button id="downloadConfig" class="quiet" disabled>下载 index.md</button>
-        <label class="check"><input id="allowUpdate" type="checkbox">更新同名作品</label>
-        <p class="muted">更新时请选齐要保留的照片，本次未选的旧照片将从云端存储移除。</p>
-      </details>
-      <p id="status" role="status" aria-live="polite">选择照片后开始编辑。</p>
-      <div id="links"></div>
-    </section>
-
-    <details class="utility">
-      <summary>Cloudflare 连接 <span id="connection">未连接</span></summary>
-      <label>发布令牌<input id="token" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="输入发布令牌"></label>
-      <label class="check"><input id="remember" type="checkbox" checked>记住此设备，下次自动连接</label>
-      <div class="actions"><button id="connect">连接 Cloudflare</button><button id="disconnect" class="quiet">断开并忘记此设备</button></div>
-      <p class="muted">勾选记住后，令牌只加密保存在此设备；只有持有令牌才能上传、修改或删除内容。令牌不会发送给 GitHub 或其他服务。</p>
-      <details class="inline-details">
-        <summary>令牌从哪里来？</summary>
-        <p>发布令牌是你在 Cloudflare 上传服务（Worker）的 AUTH_TOKEN 中设置的密钥。连接时会先做一次不改变任何内容的写入检查，确认令牌和存储都可用。</p>
-      </details>
-    </details>
-
-    <details id="targetSettings" class="utility">
-      <summary>存储设置</summary>
-      <p class="muted">照片原图与专辑配置存储在 Cloudflare R2；提交后自动触发 Pages 重建，访客从 Cloudflare 加载全部图片。发布页通过同源 /api 访问上传服务，不经过 GitHub。</p>
-    </details>
-
-    <details class="utility">
-      <summary>本机草稿与隐私</summary>
-      <p>点击「保存本机草稿」才会将照片和文案存入设备浏览器。草稿不包含令牌；只生成配置也不会上传照片。点击发布并确认后才会上传到 Cloudflare R2 存储。</p>
-      <p>iPhone 可在 Safari 中添加到主屏幕。上传时请将页面保持在前台；不支持后台上传。Safari 私密浏览或系统清理可能使草稿丢失，请保留原图。</p>
-      <button id="clearDraft" class="quiet">清除本机草稿</button>
-    </details>
+      <aside class="sidebar" aria-label="云端连接与专辑管理">
+        <div class="sidebar-surface">
+          <details id="cloudConnection" class="connection-panel" open>
+            <summary>Cloudflare 连接<span id="connection">未连接</span></summary>
+            <p class="hint">连接后即可发布作品、编辑往期专辑。</p>
+            <label>发布令牌<input id="token" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="输入 Worker 发布令牌" aria-describedby="tokenHelp"></label>
+            <label class="check"><input id="remember" type="checkbox" checked>记住此设备</label>
+            <div class="connection-actions"><button id="connect" class="connect-button">连接 Cloudflare</button><button id="disconnect" class="quiet">断开并忘记此设备</button></div>
+            <p id="tokenHelp" class="hint">令牌仅发送至你的上传服务。记住后会加密保存在本机，不会写入照片草稿。</p>
+            <details class="inline-details"><summary>令牌从哪里来？</summary><p class="hint">使用 Cloudflare Worker 中 AUTH_TOKEN 的值，不是 GitHub Token 或 R2 Access Key。连接会检查写入权限，不改变相册内容。</p></details>
+          </details>
+          <section id="history" class="history-panel" aria-labelledby="historyHeading">
+            <div class="section-title"><h2 id="historyHeading">往期专辑</h2><button id="refreshAlbums" class="quiet" disabled>刷新列表</button></div>
+            <p id="historyStatus" class="hint" role="status" aria-live="polite">连接后，这里会显示 R2 中已发布的专辑。</p>
+            <div id="albumList"></div>
+            <details class="inline-details"><summary>编辑与删除说明</summary><p class="hint">编辑保留原图与专辑原有设置。删除会永久移除整个专辑及原图，必须输入目录名称确认。</p></details>
+          </section>
+        </div>
+        <details id="targetSettings" class="utility"><summary>存储与更新</summary><p class="hint">原图与专辑配置存储在 Cloudflare R2，访客从 Cloudflare 加载图片。发布页通过同源 /api 访问上传服务，不经过 GitHub。</p><p class="hint">上传后，图库需要完成 Pages 重建才会更新。自动重建取决于上传服务的 DEPLOY_HOOK 配置。</p></details>
+        <details class="utility"><summary>本机草稿与隐私</summary><p class="hint">保存草稿会将照片和文案留在此设备浏览器，不含令牌，也不会上传。私密浏览或系统清理可能使草稿丢失，请保留原图。</p><p class="hint">iPhone 建议从「文件」选择命名好的原图。上传时保持页面在前台；Safari 可将发布页添加到主屏幕。</p><button id="clearDraft" class="quiet danger">清除本机草稿</button></details>
+      </aside>
+    </div>
   </main>
-  <footer><div class="wrap"><span id="total">原图直传 · iPhone / Mac</span><button id="publish" class="primary" disabled>发布到 Gallery ↗</button></div></footer>
+  <footer class="publish-bar">
+    <div class="wrap">
+      <div class="publish-summary"><span id="total">尚未选择照片</span><p id="status" role="status" aria-live="polite">选择照片后开始编辑。</p></div>
+      <button id="publish" class="primary" disabled>发布作品</button>
+    </div>
+  </footer>
   <script type="module" src="./app.mjs"></script>
 </body>
 </html>
