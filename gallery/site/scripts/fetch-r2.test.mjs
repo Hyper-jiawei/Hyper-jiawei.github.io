@@ -107,7 +107,54 @@ test('missing upload timestamps stay unknown and malformed timestamps are reject
   } finally { await fs.rm(content, { recursive: true, force: true }); }
 });
 
-test('fetchContent refuses empty buckets, unsafe keys and size mismatches', async () => {
+test('in-progress uploads are excluded and listed object versions are required', async () => {
+  const content = await fs.mkdtemp(path.join(os.tmpdir(), 'r2-upload-snapshot-'));
+  const config = Buffer.from('---\ntitle: "Existing"\nresources:\n  - src: a.jpg\n---\n');
+  const objects = new Map([
+    ['albums/existing/index.md', config], ['albums/existing/a.jpg', Buffer.from('original')],
+    ['albums/existing/not-committed.jpg', Buffer.from('new upload')], ['albums/new-in-progress/b.jpg', Buffer.from('upload')],
+  ]);
+  const requested = [];
+  const request = async (url, options) => {
+    const parsed = new URL(url);
+    if (parsed.searchParams.get('list-type') === '2') return new Response(xmlList([...objects].map(([key, bytes]) => ({ key, size: bytes.length }))).replace(/<\/Size>/g, '</Size><ETag>&quot;version&quot;</ETag>'));
+    const key = decodeURIComponent(parsed.pathname.slice('/bucket/'.length));
+    requested.push(key);
+    assert.equal(options.headers['if-match'], '"version"');
+    return new Response(objects.get(key));
+  };
+  try {
+    assert.equal(await fetchContent({ accountId: 'a', accessKey: 'AK', secretKey: 'SK', bucket: 'bucket', content, request }), 2);
+    assert.deepEqual(requested, ['albums/existing/index.md', 'albums/existing/a.jpg']);
+    await assert.rejects(fs.access(path.join(content, 'existing/not-committed.jpg')));
+    await assert.rejects(fs.access(path.join(content, 'new-in-progress')));
+  } finally { await fs.rm(content, { recursive: true, force: true }); }
+});
+
+test('missing committed resources fail instead of falsely publishing a partial album', async () => {
+  const content = await fs.mkdtemp(path.join(os.tmpdir(), 'r2-incomplete-'));
+  const config = Buffer.from('---\nresources:\n  - src: absent.jpg\n---\n');
+  const request = async url => new URL(url).searchParams.get('list-type') === '2'
+    ? new Response(xmlList([{ key: 'albums/t/index.md', size: config.length }])) : new Response(config);
+  try { await assert.rejects(fetchContent({ accountId: 'a', accessKey: 'AK', secretKey: 'SK', bucket: 'bucket', content, request }), /Incomplete committed album/); }
+  finally { await fs.rm(content, { recursive: true, force: true }); }
+});
+
+test('legacy albums exclude originals uploaded after their config was committed', async () => {
+  const content = await fs.mkdtemp(path.join(os.tmpdir(), 'r2-legacy-'));
+  const objects = new Map([['albums/t/index.md', Buffer.from('---\ntitle: Legacy\n---\n')], ['albums/t/old.jpg', Buffer.from('old')], ['albums/t/new.jpg', Buffer.from('new')]]);
+  const request = async url => {
+    const parsed = new URL(url);
+    if (parsed.searchParams.get('list-type') === '2') return new Response(xmlList([...objects].map(([key, bytes]) => ({ key, size: bytes.length, uploadedAt: key.endsWith('new.jpg') ? '2026-11-29T10:01:00Z' : '2026-11-29T10:00:00Z' }))));
+    return new Response(objects.get(decodeURIComponent(parsed.pathname.slice('/bucket/'.length))));
+  };
+  try {
+    assert.equal(await fetchContent({ accountId: 'a', accessKey: 'AK', secretKey: 'SK', bucket: 'bucket', content, request }), 2);
+    await assert.rejects(fs.access(path.join(content, 't/new.jpg')));
+  } finally { await fs.rm(content, { recursive: true, force: true }); }
+});
+
+test('fetchContent supports an empty gallery but rejects unsafe keys and size mismatches', async () => {
   const content = await fs.mkdtemp(path.join(os.tmpdir(), 'r2-content-'));
   const serve = objects => async url => {
     const parsed = new URL(url);
@@ -117,7 +164,8 @@ test('fetchContent refuses empty buckets, unsafe keys and size mismatches', asyn
   };
   const base = { accountId: 'a', accessKey: 'AK', secretKey: 'SK', bucket: 'bucket', content };
   try {
-    await assert.rejects(fetchContent({ ...base, request: serve(new Map()) }), /no albums/);
+    assert.equal(await fetchContent({ ...base, request: serve(new Map()) }), 0);
+    assert.deepEqual(JSON.parse(await fs.readFile(path.join(content, '_upload-times.json'), 'utf8')), {});
     await assert.rejects(fetchContent({ ...base, request: serve(new Map([['albums/../escape/index.md', Buffer.from('x')]])) }), /Unsafe R2 key/);
     const lying = new Map([['albums/t/index.md', Buffer.from('---\n---\n')]]);
     const request = async url => new URL(url).searchParams.get('list-type') === '2'

@@ -116,24 +116,44 @@ export function configFor(album, photos) {
 
 // The only network client: same-origin /api proxy to the storage Worker.
 // The token is sent nowhere else; photos and drafts never leave through it.
-export function storage(token, request = fetch) {
-  return async (method, path, body, headers = {}) => {
+export function storage(token, request = fetch, createXHR = () => new XMLHttpRequest()) {
+  return async (method, path, body, headers = {}, onUploadProgress) => {
+    if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//') || /[\r\n]/.test(path)) throw Error('无效的上传服务路径');
     const isBlob = typeof Blob !== 'undefined' && body instanceof Blob;
-    const response = await request('/api' + path, {
-      method,
-      headers: {
-        Authorization: 'Bearer ' + token,
-        ...(isBlob ? { 'Content-Type': body.type || 'application/octet-stream' } : body != null ? { 'Content-Type': 'text/plain;charset=utf-8' } : {}),
-        ...headers,
-      },
-      ...(body != null ? { body } : {}),
-    });
+    const requestHeaders = {
+      ...headers,
+      Authorization: 'Bearer ' + token,
+      ...(isBlob ? { 'Content-Type': body.type || 'application/octet-stream' } : body != null ? { 'Content-Type': 'text/plain;charset=utf-8' } : {}),
+    };
+    const response = isBlob && method === 'PUT' && typeof onUploadProgress === 'function'
+      ? await new Promise((resolve, reject) => {
+        const xhr = createXHR();
+        xhr.open(method, '/api' + path);
+        xhr.responseType = 'arraybuffer';
+        for (const [name, value] of Object.entries(requestHeaders)) xhr.setRequestHeader(name, value);
+        xhr.upload.onprogress = event => {
+          if (event.lengthComputable) onUploadProgress({ loaded: Math.min(body.size, Math.max(0, event.loaded)), total: body.size });
+        };
+        xhr.onload = () => {
+          if (!xhr.status) { reject(Error('上传连接中断，请刷新专辑列表核对已写入内容；不要直接重传。')); return; }
+          const responseHeaders = new Headers();
+          for (const line of xhr.getAllResponseHeaders().trim().split(/[\r\n]+/)) {
+            const colon = line.indexOf(':');
+            if (colon > 0) responseHeaders.append(line.slice(0, colon), line.slice(colon + 1).trim());
+          }
+          resolve(new Response([204, 205, 304].includes(xhr.status) ? null : xhr.response, { status: xhr.status, headers: responseHeaders }));
+        };
+        xhr.onerror = xhr.onabort = xhr.ontimeout = () => reject(Error('上传连接中断，请刷新专辑列表核对已写入内容；不要直接重传。'));
+        xhr.send(body);
+      })
+      : await request('/api' + path, { method, headers: requestHeaders, ...(body != null ? { body } : {}) });
     if (!response.ok) {
       let detail = ''; try { detail = (await response.json()).message || ''; } catch {}
       const help = response.status === 401 ? '请检查发布令牌是否与上传服务一致。'
         : response.status === 409 ? '内容已被其他设备修改或同名冲突，请刷新后重试。'
         : '网络中断后可重试；已上传的原图不会丢失。';
-      const error = Error(`${detail || '访问 Cloudflare 存储失败'}（${response.status}）。${help}`);
+      if (token) detail = String(detail).split(token).join('[已隐藏]');
+      const error = Error(`${detail || '访问 Cloudflare 存储失败'}（${response.status}）。${method === 'PUT' && isBlob ? '请刷新专辑列表核对已写入内容，不要直接重传；已上传的原图不会丢失。' : help}`);
       error.status = response.status;
       throw error;
     }

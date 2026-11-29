@@ -142,7 +142,28 @@ export function editConfig(editing, album, photos, dumpYaml) {
   return '---\n' + dumpYaml(metadata, { noRefs: true, lineWidth: -1 }) + '---' + original.body;
 }
 
-export async function publishAlbum(api, album, photos, allowUpdate, progress = () => {}, dumpYaml) {
+async function uploadPhotos(api, slug, photos, progress, onProgress) {
+  const totalBytes = photos.reduce((sum, photo) => sum + photo.blob.size, 0);
+  let completedBytes = 0;
+  for (const [index, photo] of photos.entries()) {
+    const base = completedBytes;
+    let sent = 0;
+    const report = () => onProgress({ phase: 'uploading', completedBytes: base + sent, totalBytes, photoIndex: index + 1, photoCount: photos.length, file: photo.file });
+    progress(`上传原图 ${index + 1}/${photos.length} · ${photo.file}`);
+    report();
+    await api('PUT', `/albums/${encodeURIComponent(slug)}/${encodeURIComponent(photo.file)}`, photo.blob, {}, event => {
+      if (!Number.isFinite(event?.loaded)) return;
+      sent = Math.max(sent, Math.min(photo.blob.size, Math.max(0, event.loaded)));
+      report();
+    });
+    sent = photo.blob.size;
+    report();
+    completedBytes += sent;
+  }
+  onProgress({ phase: 'saving', completedBytes, totalBytes, photoCount: photos.length });
+}
+
+export async function publishAlbum(api, album, photos, allowUpdate, progress = () => {}, dumpYaml, onProgress = () => {}) {
   authenticated(api);
   const config = configFor(album, photos);
   const slug = component(album.slug);
@@ -154,42 +175,44 @@ export async function publishAlbum(api, album, photos, allowUpdate, progress = (
   } catch (error) {
     if (error.status !== 404) throw error;
   }
-  for (const [index, photo] of photos.entries()) {
-    progress(`上传原图 ${index + 1}/${photos.length} · ${photo.file}`);
-    await api('PUT', `/albums/${encodeURIComponent(slug)}/${encodeURIComponent(photo.file)}`, photo.blob);
-  }
+  await uploadPhotos(api, slug, photos, progress, onProgress);
   progress('提交专辑配置 · Cloudflare R2');
   const result = await (await api('PUT', `/albums/${encodeURIComponent(slug)}`, config, { 'If-Match': match })).json();
-  return { etag: etag(result.etag), slug };
+  const output = { etag: etag(result.etag), slug, rebuild: result.rebuild };
+  onProgress({ phase: 'saved', revision: result.rebuild?.revision });
+  return output;
 }
 
-export async function updateAlbum(api, editing, album, photos, progress = () => {}, dumpYaml) {
+export async function updateAlbum(api, editing, album, photos, progress = () => {}, dumpYaml, onProgress = () => {}) {
   authenticated(api);
   const original = bound(editing);
   checkPhotos(original, photos);
   const config = editConfig(editing, album, photos, dumpYaml);
   const slug = original.album.slug;
   const newPhotos = photos.filter(p => !p.remote);
-  for (const [index, photo] of newPhotos.entries()) {
-    progress(`上传原图 ${index + 1}/${newPhotos.length} · ${photo.file}`);
-    await api('PUT', `/albums/${encodeURIComponent(slug)}/${encodeURIComponent(photo.file)}`, photo.blob);
-  }
+  await uploadPhotos(api, slug, newPhotos, progress, onProgress);
   progress('提交专辑配置 · Cloudflare R2');
   const result = await (await api('PUT', `/albums/${encodeURIComponent(slug)}`, config, { 'If-Match': original.album.etag })).json();
   const keep = new Set(photos.map(p => p.file));
   const removed = original.photos.filter(p => !keep.has(p.file));
+  let rebuild = result.rebuild;
   for (const photo of removed) {
     progress('移除原图 · ' + photo.file);
-    await api('DELETE', `/albums/${encodeURIComponent(slug)}/${encodeURIComponent(photo.file)}`, null, { 'If-Match': photo.remote.etag });
+    onProgress({ phase: 'removing', file: photo.file });
+    const response = await api('DELETE', `/albums/${encodeURIComponent(slug)}/${encodeURIComponent(photo.file)}`, null, { 'If-Match': photo.remote.etag });
+    const receipt = response ? await response.json() : null;
+    if (Number.isSafeInteger(receipt?.rebuild?.revision) && receipt.rebuild.revision > (rebuild?.revision ?? 0)) rebuild = receipt.rebuild;
   }
-  return { etag: etag(result.etag), slug, removed: removed.length };
+  const output = { etag: etag(result.etag), slug, removed: removed.length, rebuild };
+  onProgress({ phase: 'saved', revision: rebuild?.revision });
+  return output;
 }
 
 export async function deleteAlbum(api, editing) {
   authenticated(api);
   const original = bound(editing, true);
   const result = await (await api('DELETE', '/albums/' + encodeURIComponent(original.album.slug), null, { 'If-Match': original.album.etag })).json();
-  return { slug: original.album.slug, deleted: result.deleted };
+  return { slug: original.album.slug, deleted: result.deleted, rebuild: result.rebuild };
 }
 
 export async function readPhotoBlob(api, editing, photo) {

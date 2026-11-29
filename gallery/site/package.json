@@ -8,6 +8,7 @@
     "images": "node scripts/build-images.mjs && node scripts/prefix-gallery.mjs",
     "dev": "npm run images && astro dev",
     "build": "node scripts/build-images.mjs && node scripts/prefix-gallery.mjs && node scripts/album-pages.mjs prepare && astro build && node scripts/nested-404.mjs && node scripts/album-pages.mjs finish",
+    "build:cloudflare": "node scripts/cloudflare-build.mjs",
     "preview": "astro preview",
     "wordmark": "node scripts/build-wordmark.mjs",
     "favicon": "node scripts/build-favicon.mjs"

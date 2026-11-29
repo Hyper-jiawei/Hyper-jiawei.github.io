@@ -9,7 +9,7 @@ test('every route requires the exact bearer token; failures never touch the buck
   const bucket = new FakeBucket(); bucket.seed({ 'albums/t/index.md': config });
   const s = server(bucket);
   for (const headers of [{}, { authorization: 'Bearer wrong' }, { authorization: 'Basic test-token' }, { authorization: 'Bearer test-token-extra' }]) {
-    for (const [method, path] of [['GET', '/api/check'], ['GET', '/api/albums'], ['GET', '/api/albums/t'], ['PUT', '/api/albums/t'], ['DELETE', '/api/albums/t']]) {
+    for (const [method, path] of [['GET', '/api/check'], ['GET', '/api/albums'], ['GET', '/api/albums/t'], ['PUT', '/api/albums/t'], ['DELETE', '/api/albums/t'], ['GET', '/api/rebuild'], ['POST', '/api/rebuild/retry'], ['POST', '/api/rebuild/build']]) {
       const response = await s.request(path, { method, headers });
       assert.equal(response.status, 401);
       const denied = await response.json();
@@ -18,6 +18,7 @@ test('every route requires the exact bearer token; failures never touch the buck
     }
   }
   assert.equal(bucket.calls.length, 0);
+  assert.equal(bucket.queueCalls.length, 0);
   await s.settle();
 });
 
@@ -128,15 +129,23 @@ test('config writes demand If-Match and valid front matter; create and update us
   assert.equal(badBody.status, 400);
   const created = await s.request('/api/albums/t', { method: 'PUT', headers: { ...auth, 'if-match': '*' }, body: config });
   assert.equal(created.status, 200);
-  const { etag } = await created.json();
+  const { etag, rebuild } = await created.json();
+  assert.deepEqual(rebuild, { revision: 1 });
   const again = await s.request('/api/albums/t', { method: 'PUT', headers: { ...auth, 'if-match': '*' }, body: config });
   assert.equal(again.status, 409);
   const stale = await s.request('/api/albums/t', { method: 'PUT', headers: { ...auth, 'if-match': '"0'.padEnd(33, '0') + '"' }, body: config });
   assert.equal(stale.status, 409);
   const updated = await s.request('/api/albums/t', { method: 'PUT', headers: { ...auth, 'if-match': etag }, body: config + 'more' });
   assert.equal(updated.status, 200);
+  assert.deepEqual((await updated.json()).rebuild, { revision: 2 });
+  const queued = await (await s.request('/api/rebuild', { headers: auth })).json();
+  assert.equal(queued.requestedRevision, 2);
+  assert.equal(queued.status, 'queued');
+  assert.equal(queued.active, null);
+  assert.equal(s.hooks.length, 0);
   await s.settle();
-  assert.equal(s.hooks.length, 2);
+  assert.equal(s.hooks.length, 1);
+  assert.equal(JSON.parse(bucket.text('publisher/rebuild-state.json')).active.revision, 2);
 });
 
 test('original downloads are no-store with etags; deletes verify If-Match and scope', async () => {
@@ -155,7 +164,10 @@ test('original downloads are no-store with etags; deletes verify If-Match and sc
   const missing = await s.request('/api/albums/t/a.jpg', { method: 'DELETE', headers: auth });
   assert.equal(missing.status, 404);
   const album = await s.request('/api/albums/t', { method: 'DELETE', headers: { ...auth, 'if-match': bucket.objects.get('albums/t/index.md').etag } });
-  assert.equal((await album.json()).deleted, 2);
+  const deleted = await album.json();
+  assert.equal(deleted.deleted, 2);
+  assert.deepEqual(deleted.rebuild, { revision: 1 });
+  assert.equal(s.hooks.length, 0);
   assert.ok(bucket.text('albums/sibling/index.md'));
   assert.ok([...bucket.objects.keys()].every(k => !k.startsWith('albums/t/')));
   await s.settle();

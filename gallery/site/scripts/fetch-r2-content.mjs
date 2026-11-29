@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { CACHE_VERSION, sourceHashes, cacheOrigin, downloadFiles } from './incremental-cache.mjs';
+import { load, CORE_SCHEMA } from 'js-yaml';
 
 const hmac = (key, data) => crypto.createHmac('sha256', key).update(data).digest();
 const sha256 = data => crypto.createHash('sha256').update(data).digest('hex');
@@ -45,8 +46,9 @@ export async function fetchContent({ accountId, accessKey, secretKey, bucket, co
     await fs.rm(reusedDirectory, { recursive: true, force: true });
   }
   const host = `${accountId}.r2.cloudflarestorage.com`;
-  async function call(method, pathname, query = '') {
+  async function call(method, pathname, query = '', version) {
     const headers = signedHeaders({ method, host, pathname, query, accessKey, secretKey });
+    if (version) headers['if-match'] = version;
     const encodedPath = pathname.split('/').map(encode).join('/');
     const response = await request(`https://${host}${encodedPath}${query ? '?' + query : ''}`, { method, headers });
     if (!response.ok) throw new Error(`R2 ${method} ${pathname} failed: ${response.status} ${await response.text()}`);
@@ -71,15 +73,36 @@ export async function fetchContent({ accountId, accessKey, secretKey, bucket, co
     } while (token);
     return keys;
   }
-  const keys = await listKeys();
+  let keys = await listKeys();
   // Validate every key before filtering: even objects omitted by reuse are untrusted.
   for (const item of keys) {
     const parts = item.key.split('/');
     if (parts[0] !== 'albums' || parts.length < 3 || parts.some(part => !safeName(part))) throw new Error('Unsafe R2 key: ' + item.key);
   }
+  const configs = new Map(), resources = new Map();
+  for (const item of keys.filter(item => /^albums\/[^/]+\/index\.md$/.test(item.key))) {
+    const response = await call('GET', `/${bucket}/${item.key}`, '', item.etag);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length !== item.size) throw new Error('R2 size mismatch: ' + item.key);
+    configs.set(item.key, bytes);
+    const frontMatter = bytes.toString('utf8').match(/^---\r?\n([\s\S]*?)^---[ \t]*$/m);
+    const metadata = frontMatter ? load(frontMatter[1], { schema: CORE_SCHEMA }) : null;
+    if (Array.isArray(metadata?.resources)) resources.set(item.key.split('/')[1], new Set(metadata.resources.map(resource => resource.src)));
+  }
+  const listed = new Set(keys.map(item => item.key));
+  for (const [slug, files] of resources) {
+    for (const name of files) {
+      if (!safeName(name) || !listed.has(`albums/${slug}/${name}`)) throw new Error('Incomplete committed album resource: ' + slug);
+    }
+  }
+  const configTimes = new Map(keys.filter(item => configs.has(item.key)).map(item => [item.key.split('/')[1], item.uploadedAt]));
+  // Legacy albums commit originals by timestamp until an edit supplies explicit resources.
+  keys = keys.filter(item => {
+    const [, slug, name] = item.key.split('/');
+    return configs.has(`albums/${slug}/index.md`) && (!/\.(jpe?g|png|webp|tiff?|heic|heif)$/i.test(name) || (resources.has(slug) ? resources.get(slug).has(name) : !item.uploadedAt || !configTimes.get(slug) || item.uploadedAt <= configTimes.get(slug)));
+  });
   const fingerprints = sourceHashes(keys);
   if (cacheDirectory) await fs.writeFile(path.join(cacheDirectory, 'r2-sources.json'), JSON.stringify(fingerprints));
-  if (!keys.some(k => k.key.endsWith('/index.md'))) throw new Error('R2 bucket has no albums yet');
 
   let prior = null;
   let origin;
@@ -139,8 +162,7 @@ export async function fetchContent({ accountId, accessKey, secretKey, bucket, co
     for (let item; (item = queue.pop());) {
       const relative = item.key.slice('albums/'.length);
       const target = path.join(content, relative);
-      const response = await call('GET', `/${bucket}/${item.key}`);
-      const bytes = Buffer.from(await response.arrayBuffer());
+      const bytes = configs.has(item.key) ? configs.get(item.key) : Buffer.from(await (await call('GET', `/${bucket}/${item.key}`, '', item.etag)).arrayBuffer());
       if (bytes.length !== item.size) throw new Error('R2 size mismatch: ' + item.key);
       await fs.mkdir(path.dirname(target), { recursive: true });
       await fs.writeFile(target, bytes);
@@ -148,6 +170,7 @@ export async function fetchContent({ accountId, accessKey, secretKey, bucket, co
     }
   }
   await Promise.all(Array.from({ length: Math.min(8, downloads.length) }, worker));
+  await fs.mkdir(content, { recursive: true });
   await fs.writeFile(path.join(content, '_upload-times.json'), JSON.stringify(Object.fromEntries(keys.filter(item => item.uploadedAt !== null).map(item => [item.key.slice('albums/'.length), item.uploadedAt]))));
   // Keep the complete manifest for page-hash reuse, even with zero source matches.
   if (prior) await fs.writeFile(path.join(cacheDirectory, 'prior-gallery.json'), JSON.stringify(prior));

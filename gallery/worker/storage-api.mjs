@@ -1,6 +1,8 @@
 // Cloudflare Worker: the gallery's only write API. Albums live in R2 as
 // albums/<slug>/index.md plus the untouched original files. Every request needs
-// the bearer token; the token never reaches the static site or the build.
+// the publisher bearer token, except the dedicated authenticated build callback.
+import { enqueue, status as rebuildStatus, retry as retryRebuild, callback as buildCallback, buildSecret, tick } from './rebuild-queue.mjs';
+
 const IMAGE = /\.(jpe?g|png|webp|tiff?|heic|heif)$/i;
 const SLUG = /^[\p{L}\p{N}_-][\p{L}\p{M}\p{N}_.-]*$/u;
 const PHOTO_LIMIT = 95 * 1024 ** 2;
@@ -24,12 +26,12 @@ function photoOf(value) {
   if (!IMAGE.test(value) || value.startsWith('.')) throw Error('不支持的照片文件名：' + value);
   return value;
 }
-async function authorized(request, env) {
-  if (!env.AUTH_TOKEN) return false;
+async function authorized(request, token) {
+  if (!token) return false;
   const match = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '');
   if (!match) return false;
   const digest = async text => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
-  const [a, b] = await Promise.all([digest(match[1]), digest(env.AUTH_TOKEN)]);
+  const [a, b] = await Promise.all([digest(match[1]), digest(token)]);
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
   return diff === 0;
@@ -52,19 +54,19 @@ async function listAll(bucket, prefix) {
   } while (cursor);
   return objects;
 }
-function rebuild(env, ctx) {
-  if (env.DEPLOY_HOOK) ctx.waitUntil(fetch(env.DEPLOY_HOOK, { method: 'POST' }).catch(() => {}));
-}
 function configCheck(text) {
   if (!/^\uFEFF?---\r?\n[\s\S]*?^---[ \t]*(?=\r?$)/m.test(text) || !text.startsWith('---')) throw Error('配置必须是带 YAML front matter 的 index.md');
 }
 
 export default {
+  scheduled(controller, env, ctx) {
+    ctx.waitUntil(tick(env));
+  },
   async fetch(request, env, ctx) {
     try {
       if (request.method === 'OPTIONS') {
         return cors(new Response(null, { status: 204, headers: {
-          'access-control-allow-methods': 'GET, PUT, DELETE, OPTIONS',
+          'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
           'access-control-allow-headers': 'authorization, content-type, if-match',
           'access-control-max-age': '86400',
         } }), request);
@@ -72,8 +74,27 @@ export default {
       const url = new URL(request.url);
       const reply = async response => cors(response, request);
       if (!url.pathname.startsWith('/api/')) return reply(fail(404, 'Not found'));
-      if (!(await authorized(request, env))) return reply(fail(401, '令牌无效：请连接具有写入权限的发布令牌'));
+      if (url.pathname === '/api/rebuild/build' && request.method === 'POST') {
+        const secret = buildSecret(env);
+        if (!(await authorized(request, secret))) return reply(fail(401, '构建回调令牌无效'));
+        let payload;
+        try { payload = await request.json(); } catch { return reply(fail(400, '无效的构建回调')); }
+        try {
+          const result = await buildCallback(env, payload);
+          return reply(json(result.result ?? { message: result.message }, result.code, { 'cache-control': 'no-store' }));
+        } catch { return reply(fail(503, '构建状态暂时不可用，请重试')); }
+      }
+      if (!(await authorized(request, env.AUTH_TOKEN))) return reply(fail(401, '令牌无效：请连接具有写入权限的发布令牌'));
       const parts = url.pathname.slice('/api/'.length).split('/').filter(Boolean).map(decodeURIComponent);
+
+      if ((request.method === 'GET' && url.pathname === '/api/rebuild') ||
+          (request.method === 'POST' && url.pathname === '/api/rebuild/retry')) {
+        try {
+          if (request.method === 'GET') return reply(json(await rebuildStatus(env), 200, { 'cache-control': 'no-store' }));
+          const result = await retryRebuild(env);
+          return reply(json(result.state ?? { message: result.message }, result.code, { 'cache-control': 'no-store' }));
+        } catch { return reply(fail(503, '发布状态暂时不可用，请重试')); }
+      }
 
       if (request.method === 'GET' && parts.length === 1 && parts[0] === 'check') {
         // A conditional write that must fail proves the bucket is writable
@@ -144,8 +165,8 @@ export default {
           const onlyIf = new Headers({ [match === '*' ? 'if-none-match' : 'if-match']: match });
           const written = await env.BUCKET.put(key, text, { onlyIf, httpMetadata: { contentType: 'text/plain; charset=utf-8' } });
           if (!written) return reply(fail(409, match === '*' ? '同名专辑已存在，请勾选「更新同名作品」' : '专辑已被其他设备修改，请重新加载；不会覆盖别人的更新'));
-          rebuild(env, ctx);
-          return reply(json({ ok: true, etag: written.httpEtag }));
+          const rebuild = await enqueue(env);
+          return reply(json({ ok: true, etag: written.httpEtag, rebuild }));
         }
         if (request.method === 'DELETE' && parts.length === 3) {
           const object = await env.BUCKET.get(key);
@@ -162,8 +183,8 @@ export default {
           if (match && match !== object.httpEtag) return reply(fail(409, '专辑已被其他设备修改，请重新加载'));
           const objects = await listAll(env.BUCKET, `albums/${slug}/`);
           for (let i = 0; i < objects.length; i += 1000) await env.BUCKET.delete(objects.slice(i, i + 1000).map(o => o.key));
-          rebuild(env, ctx);
-          return reply(json({ ok: true, deleted: objects.length }));
+          const rebuild = await enqueue(env);
+          return reply(json({ ok: true, deleted: objects.length, rebuild }));
         }
       }
       return reply(fail(404, 'Not found'));

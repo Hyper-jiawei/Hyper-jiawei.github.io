@@ -90,6 +90,20 @@
           </details>
           <div id="links"></div>
         </section>
+        <section id="publishTasks" class="stage task-stage" aria-labelledby="tasksHeading">
+          <div class="section-title"><h2 id="tasksHeading">发布进度</h2><span id="taskCount">本页暂无提交</span></div>
+          <div class="build-summary">
+            <strong id="buildStatus">连接后自动检查重建状态</strong>
+            <p id="buildMessage" class="hint">上传与重建是两个阶段：保存 R2 后，部署确认才算上线。</p>
+            <p id="buildQueue" class="hint">后台队列状态未知。</p>
+            <div class="controls"><button id="checkBuild" class="quiet" disabled>检查状态</button><button id="retryBuild" class="quiet" disabled hidden>重试重建</button><a href="../" target="_blank" rel="noopener noreferrer">打开图库</a></div>
+            <p id="buildChecked" class="hint">尚未检查</p>
+            <p id="buildAction" class="hint" role="status"></p>
+          </div>
+          <p id="taskNotice" class="hint">每辑按提交顺序上传。提交后可以继续选择和编辑下一辑；上传期间请保持本页打开。只保存完成的提交记录，不保存令牌或原图。</p>
+          <div id="taskList"></div>
+          <p id="taskAnnouncement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+        </section>
       </div>
 
       <aside class="sidebar" aria-label="云端连接与专辑管理">
@@ -105,19 +119,19 @@
           </details>
           <section id="history" class="history-panel" aria-labelledby="historyHeading">
             <div class="section-title"><h2 id="historyHeading">往期专辑</h2><button id="refreshAlbums" class="quiet" disabled>刷新列表</button></div>
-            <p id="historyStatus" class="hint" role="status" aria-live="polite">连接后，这里会显示 R2 中已发布的专辑。</p>
+            <p id="historyStatus" class="hint" role="status" aria-live="polite">连接后，这里会显示已保存在 R2 的专辑；保存不代表已上线。</p>
             <div id="albumList"></div>
             <details class="inline-details"><summary>编辑与删除说明</summary><p class="hint">编辑保留原图与专辑原有设置。删除会永久移除整个专辑及原图，必须输入目录名称确认。</p></details>
           </section>
         </div>
-        <details id="targetSettings" class="utility"><summary>存储与更新</summary><p class="hint">原图与专辑配置存储在 Cloudflare R2，访客从 Cloudflare 加载图片。发布页通过同源 /api 访问上传服务，不经过 GitHub。</p><p class="hint">上传后，图库需要完成 Pages 重建才会更新。自动重建取决于上传服务的 DEPLOY_HOOK 配置。</p></details>
+        <details id="targetSettings" class="utility"><summary>存储与更新</summary><p class="hint">原图与专辑配置存储在 Cloudflare R2，访客从 Cloudflare 加载图片。发布页通过同源 /api 访问上传服务，不经过 GitHub。</p><p class="hint">保存 R2 后进入后台重建队列，可在「发布进度」查看当前批次、后续合并修订和上线确认。重试重建不会重传原图。</p></details>
         <details class="utility"><summary>本机草稿与隐私</summary><p class="hint">保存草稿会将照片和文案留在此设备浏览器，不含令牌，也不会上传。私密浏览或系统清理可能使草稿丢失，请保留原图。</p><p class="hint">iPhone 建议从「文件」选择命名好的原图。上传时保持页面在前台；Safari 可将发布页添加到主屏幕。</p><button id="clearDraft" class="quiet danger">清除本机草稿</button></details>
       </aside>
     </div>
   </main>
   <footer class="publish-bar">
     <div class="wrap">
-      <div class="publish-summary"><span id="total">尚未选择照片</span><p id="status" role="status" aria-live="polite">选择照片后开始编辑。</p></div>
+      <div class="publish-summary"><span id="total">尚未选择照片</span><p id="status" role="status" aria-live="polite">选择照片后开始编辑。</p><a id="taskSummary" href="#publishTasks" hidden>查看发布进度</a></div>
       <button id="publish" class="primary" disabled>发布作品</button>
     </div>
   </footer>
