@@ -6,7 +6,7 @@ import { navigate } from "astro:transitions/client";
 import { preparePhotoNavigation } from "./navigation-image";
 import { prefetch } from "astro:prefetch";
 import { festiveKey, headwearKey, markHit, markMarkup, popMark } from "./festive";
-import { langOf, localeSwitch, type Lang } from "../i18n";
+import { langOf, localeSwitch, withoutBase, type Lang } from "../i18n";
 import { applySizeScale, layoutPrinted } from "./screen";
 
 installListPageCache();
@@ -488,7 +488,10 @@ window.addEventListener("keydown", (e) => {
   } else photo.click();
 });
 
-const isList = (p: string) => p === "/" || p.startsWith("/categories/");
+const isList = (p: string) => {
+  const path = withoutBase(p).replace(/^\/(?:en|ja)(?=\/)/, "");
+  return path === "/" || path.startsWith("/categories/");
+};
 
 function backButton() {
   const btn = document.querySelector<HTMLAnchorElement>("[data-back]");

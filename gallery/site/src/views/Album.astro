@@ -5,6 +5,7 @@ import WorkPhoto from "../components/WorkPhoto.astro";
 import {
   type Album,
   type Photo,
+  allAlbums,
   coverOf,
   srcsetOf,
   pick,
@@ -34,6 +35,7 @@ const tr = t(lang);
 const cover = coverOf(album);
 const { newer, older } = neighbours(album);
 const single = album.layout === "single";
+const parentAlbum = allAlbums.find((parent) => parent.slug === album.parentSlug);
 // "Actual size": every photo printed at its physical size, so a wide window shows more of
 // them rather than bigger ones.
 const actual = album.layout === "actual";
@@ -89,7 +91,7 @@ if (!single) {
 
 <Base
   lang={lang}
-  backTo={album.parentSlug ? albumUrl({ ...album, slug: album.parentSlug }, lang) : undefined}
+  backTo={parentAlbum && parentAlbum.photos.length > 1 ? albumUrl(parentAlbum, lang) : undefined}
   title={album.title}
   description={tr.album.description(album.title, formatDate(album.date, lang), album.photos.length)}
   image={pick(cover, 1600).url}
