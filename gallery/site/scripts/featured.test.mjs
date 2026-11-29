@@ -20,3 +20,28 @@ test("all marked photos across albums rotate, including more than five, while pr
   assert.equal(selectFeaturedPhotos([{ photos: [{ featured: true }] }]).length, 1);
   assert.equal(selectFeaturedPhotos([{ photos: [{ featured: false }] }]).length, 0);
 });
+
+test("featured photos follow upload time across albums, not capture date or album date", () => {
+  const albums = [
+    { date: "2026-11-29", photos: [{ file: "recent-album.jpg", featured: 1, captureDate: "2026-11-29", uploadedAt: "2026-11-28T10:00:00.000Z" }] },
+    { date: "2024-01-01", photos: [
+      { file: "first-upload.jpg", featured: 1, uploadedAt: "2026-11-29T10:00:00.100Z" },
+      { file: "latest-upload.jpg", featured: 8, captureDate: "2020-01-01", uploadedAt: "2026-11-29T10:00:00.200Z" },
+      { file: "unselected.jpg", featured: false, uploadedAt: "2026-11-30T10:00:00.000Z" },
+    ] },
+    { private: true, photos: [{ file: "private.jpg", featured: true, uploadedAt: "2026-12-01T10:00:00.000Z" }] },
+  ];
+  const before = structuredClone(albums);
+  assert.deepEqual(selectFeaturedPhotos(albums).map(({ photo }) => photo.file), ["latest-upload.jpg", "first-upload.jpg", "recent-album.jpg"]);
+  assert.deepEqual(albums, before);
+});
+
+test("equal or unavailable upload times keep the existing stable order", () => {
+  const photos = [
+    { file: "rank2.jpg", featured: 2, uploadedAt: "2026-11-29T10:00:00.000Z" },
+    { file: "rank1.jpg", featured: 1, uploadedAt: "2026-11-29T10:00:00.000Z" },
+    { file: "missing.jpg", featured: true },
+    { file: "invalid.jpg", featured: true, uploadedAt: "invalid" },
+  ];
+  assert.deepEqual(selectFeaturedPhotos([{ photos }]).map(({ photo }) => photo.file), ["rank1.jpg", "rank2.jpg", "missing.jpg", "invalid.jpg"]);
+});

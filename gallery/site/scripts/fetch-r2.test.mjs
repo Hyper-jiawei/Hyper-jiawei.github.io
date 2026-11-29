@@ -55,7 +55,7 @@ test('canonical query sorting and encoding are order-independent', () => {
 });
 
 function xmlList(entries, next) {
-  return `<?xml version="1.0"?><ListBucketResult>${entries.map(e => `<Contents><Key>${e.key.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</Key><Size>${e.size}</Size></Contents>`).join('')}${next ? `<IsTruncated>true</IsTruncated><NextContinuationToken>${next}</NextContinuationToken>` : '<IsTruncated>false</IsTruncated>'}</ListBucketResult>`;
+  return `<?xml version="1.0"?><ListBucketResult>${entries.map(e => `<Contents><Key>${e.key.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</Key><Size>${e.size}</Size>${e.uploadedAt === undefined ? '' : `<LastModified>${e.uploadedAt}</LastModified>`}</Contents>`).join('')}${next ? `<IsTruncated>true</IsTruncated><NextContinuationToken>${next}</NextContinuationToken>` : '<IsTruncated>false</IsTruncated>'}</ListBucketResult>`;
 }
 
 test('fetchContent pages through listings, decodes XML entities and writes verified bytes', async () => {
@@ -73,7 +73,8 @@ test('fetchContent pages through listings, decodes XML entities and writes verif
       assert.equal(parsed.searchParams.get('prefix'), 'albums/');
       const token = parsed.searchParams.get('continuation-token');
       const keys = [...objects.keys()].sort();
-      return new Response(token ? xmlList(keys.slice(2).map(k => ({ key: k, size: objects.get(k).length }))) : xmlList(keys.slice(0, 2).map(k => ({ key: k, size: objects.get(k).length })), 'page2'));
+      const entry = key => ({ key, size: objects.get(key).length, uploadedAt: key.endsWith('.jpg') ? '2026-11-29T10:00:00.123Z' : '2026-11-30T11:00:00Z' });
+      return new Response(token ? xmlList(keys.slice(2).map(entry)) : xmlList(keys.slice(0, 2).map(entry), 'page2'));
     }
     const key = decodeURIComponent(parsed.pathname.slice('/bucket/'.length));
     const bytes = objects.get(key);
@@ -85,8 +86,24 @@ test('fetchContent pages through listings, decodes XML entities and writes verif
     assert.equal(count, 3);
     assert.equal(await fs.readFile(path.join(content, 'trip/照片 & 更多!()*.jpg'), 'utf8'), 'original bytes');
     assert.ok(await fs.readFile(path.join(content, 'other/index.md'), 'utf8'));
+    const uploadTimes = JSON.parse(await fs.readFile(path.join(content, '_upload-times.json'), 'utf8'));
+    assert.equal(uploadTimes['trip/照片 & 更多!()*.jpg'], '2026-11-29T10:00:00.123Z');
+    assert.equal(uploadTimes['other/index.md'], '2026-11-30T11:00:00.000Z');
     assert.ok(requests.some(r => r.url.includes('continuation-token=page2')));
     assert.ok(requests.some(r => r.url.endsWith('%E7%85%A7%E7%89%87%20%26%20%E6%9B%B4%E5%A4%9A%21%28%29%2A.jpg')));
+  } finally { await fs.rm(content, { recursive: true, force: true }); }
+});
+
+test('missing upload timestamps stay unknown and malformed timestamps are rejected', async () => {
+  const content = await fs.mkdtemp(path.join(os.tmpdir(), 'r2-content-'));
+  const base = { accountId: 'a', accessKey: 'AK', secretKey: 'SK', bucket: 'bucket', content };
+  const request = uploadedAt => async url => new URL(url).searchParams.get('list-type') === '2'
+    ? new Response(xmlList([{ key: 'albums/t/index.md', size: 1, uploadedAt }]))
+    : new Response('x');
+  try {
+    await fetchContent({ ...base, request: request(undefined) });
+    assert.deepEqual(JSON.parse(await fs.readFile(path.join(content, '_upload-times.json'), 'utf8')), {});
+    for (const uploadedAt of ['invalid', '2026-02-30T10:00:00Z', '2026-11-29', '2026-11-29T10:00:00+08:00']) await assert.rejects(fetchContent({ ...base, request: request(uploadedAt) }), /Invalid R2 LastModified/);
   } finally { await fs.rm(content, { recursive: true, force: true }); }
 });
 

@@ -629,7 +629,7 @@ async function main() {
     if (!(await fs.stat(dir)).isDirectory() || !existsSync(indexFile)) continue;
     const fm = parseFrontMatter(await fs.readFile(indexFile, "utf8"));
     if (fm.draft === true) continue;
-    // Build-cache reuse requires byte-identical index.md and originals, so the previous album is exact.
+    // Byte-identical originals and index.md preserve the cached image metadata.
     const reusedFile = path.join(dir, '_reused.json');
     if (existsSync(reusedFile)) {
       const album = JSON.parse(await fs.readFile(reusedFile, 'utf8'));
@@ -767,6 +767,11 @@ async function main() {
       photo.actual = sizeInPx(parseSize(map[photo.file]) ?? fallback, photo.width, photo.height);
     }
     if (!album.photos.some((p) => p.actual)) album.layout = "gallery";
+  }
+  const uploadTimesFile = path.join(CONTENT, '_upload-times.json');
+  if (existsSync(uploadTimesFile)) {
+    const uploadTimes = JSON.parse(await fs.readFile(uploadTimesFile, 'utf8'));
+    for (const album of albums) for (const photo of album.photos) photo.uploadedAt = uploadTimes[`${album.dir}/${photo.file}`] ?? null;
   }
   const published = albums.filter((a) => a.photos.length > 0);
   published.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || a.title.localeCompare(b.title, "zh"));

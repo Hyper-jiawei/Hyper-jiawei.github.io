@@ -39,6 +39,7 @@ export interface Photo {
   thumbnails?: Variant[];
   exif: Exif | null;
   captureDate?: string | null;
+  uploadedAt?: string | null;
   tone?: { hue: number; chroma: number; share: number; lightness: number; cast?: [number, number] };
   /** Four main colours, most widespread first (hex). */
   palette?: { v: number; colors: string[] };

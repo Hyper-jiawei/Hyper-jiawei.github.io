@@ -61,8 +61,11 @@ export async function fetchContent({ accountId, accessKey, secretKey, bucket, co
         const key = match[1].match(/<Key>([\s\S]*?)<\/Key>/)?.[1];
         const size = Number(match[1].match(/<Size>(\d+)<\/Size>/)?.[1]);
         const etag = match[1].match(/<ETag>([\s\S]*?)<\/ETag>/)?.[1];
+        const modified = match[1].match(/<LastModified>([\s\S]*?)<\/LastModified>/)?.[1];
+        const timestamp = modified === undefined ? null : decodeXml(modified);
+        if (timestamp !== null && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(timestamp) || !Number.isFinite(Date.parse(timestamp)) || new Date(timestamp).toISOString().slice(0, 19) !== timestamp.slice(0, 19))) throw new Error('Invalid R2 LastModified');
         if (!key || !Number.isSafeInteger(size)) throw new Error('Invalid R2 object listing');
-        keys.push({ key: decodeXml(key), size, etag: etag === undefined ? undefined : decodeXml(etag) });
+        keys.push({ key: decodeXml(key), size, etag: etag === undefined ? undefined : decodeXml(etag), uploadedAt: timestamp === null ? null : new Date(timestamp).toISOString() });
       }
       token = /<IsTruncated>true<\/IsTruncated>/.test(xml) ? decodeXml(xml.match(/<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/)?.[1] ?? '') : '';
     } while (token);
@@ -145,6 +148,7 @@ export async function fetchContent({ accountId, accessKey, secretKey, bucket, co
     }
   }
   await Promise.all(Array.from({ length: Math.min(8, downloads.length) }, worker));
+  await fs.writeFile(path.join(content, '_upload-times.json'), JSON.stringify(Object.fromEntries(keys.filter(item => item.uploadedAt !== null).map(item => [item.key.slice('albums/'.length), item.uploadedAt]))));
   // Keep the complete manifest for page-hash reuse, even with zero source matches.
   if (prior) await fs.writeFile(path.join(cacheDirectory, 'prior-gallery.json'), JSON.stringify(prior));
   console.log(`Fetched ${done} objects from R2 into ${content}`);

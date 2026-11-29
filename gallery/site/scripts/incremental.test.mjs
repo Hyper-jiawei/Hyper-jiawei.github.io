@@ -3,17 +3,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { fetchContent } from './fetch-r2-content.mjs';
 import { hash, sourceHashes, pageStates, pageFiles } from './incremental-cache.mjs';
 import { prepare, finish, rendererHash } from './album-pages.mjs';
 
 const ORIGIN = 'https://abc123.life-hyper.pages.dev';
 const KEY = '0123456789ab';
-const xml = entries => `<ListBucketResult>${entries.map(e => `<Contents><Key>${e.key}</Key><Size>${e.size}</Size>${e.etag === undefined ? '' : `<ETag>${e.etag.replace(/"/g, '&quot;')}</ETag>`}</Contents>`).join('')}<IsTruncated>false</IsTruncated></ListBucketResult>`;
+const xml = entries => `<ListBucketResult>${entries.map(e => `<Contents><Key>${e.key}</Key><Size>${e.size}</Size>${e.etag === undefined ? '' : `<ETag>${e.etag.replace(/"/g, '&quot;')}</ETag>`}${e.uploadedAt === undefined ? '' : `<LastModified>${e.uploadedAt}</LastModified>`}</Contents>`).join('')}<IsTruncated>false</IsTruncated></ListBucketResult>`;
 
-function bucket(objects, etags = true) {
+function bucket(objects, etags = true, uploadTimes = new Map()) {
   const gets = [];
-  const listing = () => [...objects].map(([key, bytes]) => ({ key, size: bytes.length, etag: etags ? `"${hash(bytes).slice(0, 32)}"` : undefined }));
+  const listing = () => [...objects].map(([key, bytes]) => ({ key, size: bytes.length, etag: etags ? `"${hash(bytes).slice(0, 32)}"` : undefined, uploadedAt: uploadTimes.get(key) }));
   const request = async (url, options) => {
     assert.match(options.headers.authorization, /^AWS4-HMAC-SHA256/);
     const parsed = new URL(url);
@@ -41,10 +43,10 @@ function cacheServer(manifest, files = { [`img/${KEY}/480.webp`]: imageBytes }) 
   return { request, calls };
 }
 
-async function run(objects, manifest, { etags = true, files } = {}) {
+async function run(objects, manifest, { etags = true, files, uploadTimes } = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'incremental-'));
   const content = path.join(root, 'content');
-  const r2 = bucket(objects, etags);
+  const r2 = bucket(objects, etags, uploadTimes);
   const cache = cacheServer(typeof manifest === 'function' ? manifest(r2.listing()) : manifest, files);
   const result = { root, content, r2, cache };
   result.promise = fetchContent({ accountId: 'a', accessKey: 'AK', secretKey: 'SK', bucket: 'bucket', content, request: r2.request, cacheRoot: root, previousOrigin: 'https://life-hyper.pages.dev', cacheRequest: cache.request });
@@ -78,6 +80,38 @@ test('an unchanged album reuses processed images and skips every original downlo
     assert.equal(JSON.parse(await fs.readFile(path.join(content, 'trip/_reused.json'), 'utf8')).slug, 'trip');
     await assert.rejects(fs.access(path.join(content, 'trip/a.jpg')));
     assert.equal(JSON.parse(await fs.readFile(path.join(root, '.cache/prior-gallery.json'), 'utf8')).origin, ORIGIN);
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test('upload timestamp changes retain processed-image reuse and refresh build metadata', async () => {
+  const uploadedAt = '2026-11-29T10:00:00.123Z';
+  const uploadTimes = new Map([['albums/trip/a.jpg', uploadedAt], ['albums/trip/index.md', '2026-11-30T10:00:00.000Z']]);
+  const previous = manifestFor({ album: { ...album, photos: [{ ...album.photos[0], uploadedAt: '2026-01-01T10:00:00.000Z' }] } });
+  const { root, content, r2, promise } = await run(objects(), previous, { uploadTimes });
+  try {
+    assert.equal(await promise, 1);
+    assert.deepEqual(r2.gets, ['albums/trip/index.md']);
+    const times = JSON.parse(await fs.readFile(path.join(content, '_upload-times.json'), 'utf8'));
+    assert.equal(times['trip/a.jpg'], uploadedAt);
+    assert.notEqual(times['trip/a.jpg'], times['trip/index.md'], 'config edits do not change original upload time');
+    assert.equal(sourceHashes(r2.listing()).trip, JSON.parse(await fs.readFile(path.join(root, '.cache/r2-sources.json'), 'utf8')).trip);
+    await assert.rejects(fs.access(path.join(content, 'trip/a.jpg')));
+    await fs.mkdir(path.join(root, 'scripts'));
+    await fs.symlink(new URL('../node_modules', import.meta.url).pathname, path.join(root, 'node_modules'), 'dir');
+    for (const name of ['build-images.mjs', 'heic-input.mjs', 'featured.mjs']) await fs.copyFile(new URL(name, import.meta.url), path.join(root, 'scripts', name));
+    const build = () => promisify(execFile)(process.execPath, [path.join(root, 'scripts/build-images.mjs')], { env: { ...process.env, GALLERY_CONTENT: content }, timeout: 60000 });
+    const first = await build();
+    assert.match(first.stdout, /1 albums, 0 photos/);
+    const readAlbum = async () => JSON.parse(await fs.readFile(path.join(root, 'src/data/gallery.json'), 'utf8')).albums[0];
+    const current = await readAlbum();
+    assert.equal(current.photos[0].uploadedAt, uploadedAt);
+    const bytes = await fs.readFile(path.join(root, `public/img/${KEY}/480.webp`));
+    await fs.writeFile(path.join(content, '_upload-times.json'), '{}');
+    await build();
+    const unknown = await readAlbum();
+    assert.equal(unknown.photos[0].uploadedAt, null, 'missing current metadata does not retain an old upload timestamp');
+    assert.notEqual(pageStates([current]).trip, pageStates([unknown]).trip);
+    assert.deepEqual(await fs.readFile(path.join(root, `public/img/${KEY}/480.webp`)), bytes);
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
 
@@ -158,7 +192,8 @@ test('finish publishes reuse metadata and prepare restores only pages whose stat
   const previous = process.env.CF_PAGES_URL;
   process.env.CF_PAGES_URL = ORIGIN;
   try {
-    const albums = [albumOf('a', '2026-03-01'), albumOf('b', '2026-02-01'), albumOf('secret', '2026-01-01', { private: true })];
+    const uploadedAt = '2026-11-29T10:00:00.123Z';
+    const albums = [albumOf('a', '2026-03-01', { photos: [{ file: 'a.jpg', title: 'p', key: KEY, uploadedAt }] }), albumOf('b', '2026-02-01'), albumOf('secret', '2026-01-01', { private: true })];
     await fs.writeFile(path.join(root, 'src/data/gallery.json'), JSON.stringify({ albums }));
     await fs.writeFile(path.join(root, '.cache/r2-sources.json'), JSON.stringify({ a: 'ha', b: 'hb', secret: 'hs' }));
     const dist = path.join(root, 'dist');
@@ -178,6 +213,7 @@ test('finish publishes reuse metadata and prepare restores only pages whose stat
 
     const manifest = JSON.parse(await fs.readFile(path.join(dist, '_gallery-cache.json'), 'utf8'));
     assert.equal(manifest.origin, ORIGIN);
+    assert.equal(manifest.albums[0].album.photos[0].uploadedAt, uploadedAt);
     assert.equal(manifest.renderer, await rendererHash(root));
     assert.deepEqual(manifest.albums.map(e => e.album.slug), ['a', 'b'], 'private albums never enter the public cache');
     assert.ok(!JSON.stringify(manifest).includes('secret'));
