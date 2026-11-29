@@ -12,13 +12,13 @@
    Atelier: paper and ink, heavy Song against light sans, vermilion accent.
    --------------------------------------------------------------- */
 :root {
-  --bg: #ebe7df;
-  --bg-elev: #f4f1ea;
-  --fg: #1c1a16;
-  --fg-muted: #6c665c;
-  --fg-faint: #a39d92;
-  --line: rgb(28 26 22 / 0.16);
-  --accent: #a2361f;
+  --bg: #f5f3ee;
+  --bg-elev: #fcfbf8;
+  --fg: #25231f;
+  --fg-muted: #686359;
+  --fg-faint: #736d62;
+  --line: rgb(37 35 31 / 0.14);
+  --accent: #9b402b;
   --shadow: 0 30px 70px -40px rgb(40 30 20 / 0.55);
   color-scheme: light;
 
@@ -30,8 +30,8 @@
   /* Monospace for numbers, EXIF and labels; CJK falls through to the sans. */
   --font-mono: "Martian Mono Variable", "Noto Sans SC Variable", "PingFang SC", ui-monospace, monospace;
 
-  --gutter: clamp(18px, 4.5vw, 72px);
-  --header-h: 72px;
+  --gutter: clamp(20px, 3.5vw, 56px);
+  --header-h: 64px;
   --ease: cubic-bezier(0.22, 0.7, 0.18, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -55,25 +55,25 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #12110f;
-    --bg-elev: #1a1916;
-    --fg: #e8e2d6;
-    --fg-muted: #9c958a;
-    --fg-faint: #5e5951;
-    --line: rgb(232 226 214 / 0.13);
-    --accent: #cf5b40;
+    --bg: #151513;
+    --bg-elev: #201f1b;
+    --fg: #efece6;
+    --fg-muted: #b3aca1;
+    --fg-faint: #a29a8f;
+    --line: rgb(239 236 230 / 0.18);
+    --accent: #e08a71;
     --shadow: 0 40px 90px -40px rgb(0 0 0 / 0.9);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #12110f;
-  --bg-elev: #1a1916;
-  --fg: #e8e2d6;
-  --fg-muted: #9c958a;
-  --fg-faint: #5e5951;
-  --line: rgb(232 226 214 / 0.13);
-  --accent: #cf5b40;
+  --bg: #151513;
+  --bg-elev: #201f1b;
+  --fg: #efece6;
+  --fg-muted: #b3aca1;
+  --fg-faint: #a29a8f;
+  --line: rgb(239 236 230 / 0.18);
+  --accent: #e08a71;
   --shadow: 0 40px 90px -40px rgb(0 0 0 / 0.9);
   color-scheme: dark;
 }
@@ -95,7 +95,7 @@ html {
 body {
   margin: 0;
   color: var(--fg);
-  font: 300 15px/1.7 var(--font-sans);
+  font: 400 15px/1.65 var(--font-sans);
   transition: color 0.6s var(--ease);
 }
 

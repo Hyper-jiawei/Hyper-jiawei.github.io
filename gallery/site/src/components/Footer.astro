@@ -95,7 +95,7 @@ const path = decodeURI(Astro.url.pathname);
 
 <style>
   .site-footer {
-    margin-top: clamp(120px, 16vw, 260px);
+    margin-top: clamp(56px, 6vw, 96px);
     padding-bottom: 32px;
     color: var(--fg-muted);
     font-size: 14px;
@@ -104,14 +104,14 @@ const path = decodeURI(Astro.url.pathname);
     display: block;
     width: max-content;
     max-width: 100%;
-    margin: 0 0 clamp(48px, 6vw, 96px);
+    margin: 0 0 32px;
     color: var(--fg);
   }
   .grid {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-    gap: 40px;
-    padding-top: 40px;
+    gap: 32px;
+    padding-top: 24px;
     border-top: 1px solid var(--line);
   }
   .about {
@@ -212,7 +212,7 @@ const path = decodeURI(Astro.url.pathname);
     justify-content: flex-start;
     flex-wrap: wrap;
     gap: 10px clamp(18px, 3vw, 36px);
-    margin-top: 56px;
+    margin-top: 32px;
     font-size: 12px;
     letter-spacing: 0.08em;
     color: var(--fg-faint);
@@ -232,7 +232,7 @@ const path = decodeURI(Astro.url.pathname);
     font-family: var(--font-sans);
     font-size: 11.5px;
     letter-spacing: 0.02em;
-    opacity: 0.55;
+    opacity: 1;
     transition: opacity 0.3s, color 0.3s;
   }
   .lang:hover,

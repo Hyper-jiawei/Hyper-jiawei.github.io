@@ -126,10 +126,10 @@ const heroSizes = firstCover ? stageSizes(firstCover) : "100vw";
   .opening {
     position: relative;
     overflow-x: clip;
-    height: 100svh;
-    min-height: 560px;
-    padding-top: calc(var(--header-h) + 3vh);
-    padding-bottom: 9vh;
+    height: clamp(460px, 78svh, 780px);
+    min-height: 0;
+    padding-top: calc(var(--header-h) + 20px);
+    padding-bottom: 64px;
   }
   .stage {
     position: relative;
@@ -146,9 +146,9 @@ const heroSizes = firstCover ? stageSizes(firstCover) : "100vw";
     position: absolute;
     inset: 0;
     display: grid;
-    grid-template-columns: clamp(100px, 12vw, 200px) minmax(0, min(72vw, calc((100svh - var(--header-h) - 12vh) * var(--photo-aspect))));
+    grid-template-columns: clamp(96px, 10vw, 160px) minmax(0, min(72vw, calc((clamp(460px, 78svh, 780px) - var(--header-h) - 84px) * var(--photo-aspect))));
     justify-content: center;
-    gap: clamp(20px, 3vw, 56px);
+    gap: clamp(20px, 2.5vw, 40px);
     /* Larger numbers stay above smaller ones, including while a layer is moving. */
     z-index: var(--stack-layer);
   }
@@ -204,11 +204,11 @@ const heroSizes = firstCover ? stageSizes(firstCover) : "100vw";
   }
   .slide-title {
     margin: 0 auto 0 0;
-    font-size: clamp(34px, 3.6vw, 64px);
+    font-size: clamp(30px, 3.2vw, 56px);
   }
   .slide-title :global(.vertical) {
     display: block;
-    max-height: 62svh;
+    max-height: min(46svh, 440px);
   }
   .slide-title a {
     transition: color 0.4s;
@@ -249,10 +249,10 @@ const heroSizes = firstCover ? stageSizes(firstCover) : "100vw";
   .counter {
     position: absolute;
     right: var(--gutter);
-    bottom: 3vh;
+    bottom: 12px;
     display: flex;
-    align-items: baseline;
-    gap: 14px;
+    align-items: center;
+    gap: 10px;
     max-width: calc(100% - 2 * var(--gutter));
     overflow-x: auto;
     scrollbar-width: thin;
@@ -260,6 +260,8 @@ const heroSizes = firstCover ? stageSizes(firstCover) : "100vw";
   }
   .counter button {
     flex-shrink: 0;
+    min-width: 32px;
+    min-height: 44px;
     padding: 0;
     border: 0;
     background: none;
@@ -283,18 +285,18 @@ const heroSizes = firstCover ? stageSizes(firstCover) : "100vw";
 
   /* ---------- Manifesto ---------- */
   .manifesto {
-    padding-block: clamp(100px, 16vw, 240px) clamp(64px, 9vw, 140px);
+    padding-block: clamp(40px, 4.5vw, 72px) clamp(24px, 3vw, 48px);
     text-align: center;
     display: grid;
     justify-items: center;
-    gap: 26px;
+    gap: 14px;
   }
   /* On festive days the mark in the big wordmark hops when clicked. */
   .statement :global(.wm-mark-hit) {
     cursor: pointer;
   }
   .statement {
-    --statement-size: clamp(40px, 10vw, 168px);
+    --statement-size: clamp(36px, 8vw, 96px);
     margin: 0;
   }
   /* One line under the mark, in Playfair Display italic. */
@@ -318,7 +320,7 @@ const heroSizes = firstCover ? stageSizes(firstCover) : "100vw";
 
   /* ---------- Filters: one quiet line between hairlines ---------- */
   .filters {
-    margin-bottom: clamp(40px, 5vw, 72px);
+    margin-bottom: clamp(24px, 3vw, 40px);
   }
   .filter-row {
     display: flex;
@@ -374,7 +376,7 @@ const heroSizes = firstCover ? stageSizes(firstCover) : "100vw";
     .opening {
       height: auto;
       min-height: 0;
-      padding-bottom: 72px;
+      padding-bottom: 64px;
     }
     .stage {
       display: grid;
@@ -389,8 +391,8 @@ const heroSizes = firstCover ? stageSizes(firstCover) : "100vw";
     }
     .slide-media {
       grid-row: 1;
-      aspect-ratio: var(--photo-aspect);
-      max-height: 65svh;
+      height: clamp(220px, 36svh, 340px);
+      aspect-ratio: auto;
       width: 100%;
     }
     /* Phones: the same arrangement for every slide — the "Featured" label on its own
@@ -426,7 +428,7 @@ const heroSizes = firstCover ? stageSizes(firstCover) : "100vw";
       text-align: right;
     }
     .counter {
-      bottom: 24px;
+      bottom: 12px;
     }
     /* Phones: the row runs edge to edge and scrolls sideways; the INDEX label stays.
        The gap between options is tuned in client.ts so the last visible option is
@@ -446,7 +448,7 @@ const heroSizes = firstCover ? stageSizes(firstCover) : "100vw";
       color: var(--fg-faint);
     }
     .statement {
-      --statement-size: clamp(40px, 12.5vw, 210px);
+      --statement-size: clamp(36px, 8vw, 72px);
     }
     /* Under the big mark: a smaller tagline and statistics on phones. */
     .manifesto {

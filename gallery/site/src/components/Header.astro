@@ -81,13 +81,12 @@ const isCategories = bare.startsWith("/categories");
   .nav {
     display: flex;
     align-items: center;
-    gap: clamp(18px, 2.6vw, 40px);
-    font: 300 15.5px/1 var(--font-sans);
-    letter-spacing: 0.3em;
+    gap: clamp(18px, 2vw, 32px);
+    font: 400 14px/1 var(--font-sans);
+    letter-spacing: 0.16em;
   }
-  /* Two characters set in Chinese can breathe at 0.3em; English words cannot. */
   :global(:root[lang="en"]) .nav {
-    letter-spacing: 0.07em;
+    letter-spacing: 0.04em;
   }
 
   .nav a {
@@ -102,8 +101,8 @@ const isCategories = bare.startsWith("/categories");
   .theme {
     display: grid;
     place-items: center;
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
     margin-right: -8px;
     border: 0;
     background: none;
@@ -134,12 +133,13 @@ const isCategories = bare.startsWith("/categories");
   }
   @media (max-width: 560px) {
     .brand :global(.mark) {
-      --wm: 24px !important;
+      --wm: clamp(14px, 4.3vw, 24px) !important;
     }
     .nav {
-      gap: 14px;
+      gap: 10px;
       font-size: 13px;
-      letter-spacing: 0.12em;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
     }
   }
 </style>

@@ -657,11 +657,13 @@ if (!single) {
   /* ---------- Sequence ---------- */
   .sequence {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: clamp(72px, 11vw, 180px);
     margin-top: clamp(28px, 4vw, 56px);
   }
   .sheet-editorial {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: clamp(72px, 11vw, 180px);
   }
   /* Share one image list: phones use the ordinary editorial rows; wider windows
