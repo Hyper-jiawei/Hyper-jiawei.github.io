@@ -629,6 +629,19 @@ async function main() {
     if (!(await fs.stat(dir)).isDirectory() || !existsSync(indexFile)) continue;
     const fm = parseFrontMatter(await fs.readFile(indexFile, "utf8"));
     if (fm.draft === true) continue;
+    // Build-cache reuse requires byte-identical index.md and originals, so the previous album is exact.
+    const reusedFile = path.join(dir, '_reused.json');
+    if (existsSync(reusedFile)) {
+      const album = JSON.parse(await fs.readFile(reusedFile, 'utf8'));
+      if (album.dir !== dirName || album.slug !== urlize(dirName)) throw new Error('Reused album does not match its folder: ' + dirName);
+      for (const photo of album.photos) {
+        if (!/^[a-f0-9]{12}$/.test(photo.key)) throw new Error('Invalid reused photo key');
+        await fs.cp(path.join(dir, '_preview', photo.key), path.join(OUT_DIR, photo.key), { recursive: true });
+      }
+      album.prepared = true;
+      albums.push(album);
+      continue;
+    }
     // Publisher-prepared albums need no access to private originals during Actions builds.
     const preparedFile = path.join(dir, '_processed.json');
     if (existsSync(preparedFile)) {

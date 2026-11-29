@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { selectFeaturedPhotos } from "../../scripts/featured.mjs";
 import data from "../data/gallery.json";
 import { albumPath, categoryPath, defaultLang, formatDate as formatDateIn, type Lang } from "../i18n";
@@ -75,6 +77,10 @@ export const photoAlbums: Album[] = allAlbums.flatMap((a) => a.photos.map((p) =>
   title: p.title, description: p.description, date: p.captureDate ?? p.exif?.date ?? a.date,
   layout: "single" as const, cover: p.file, photos: [p],
 })));
+const reusedPages = new Set<string>(process.env.CF_PAGES === "1" && process.env.GALLERY_BASE === "/"
+  ? JSON.parse(readFileSync(resolve(process.cwd(), ".cache/album-pages.json"), "utf8")).reused : []);
+export const buildAlbums = allAlbums.filter(album => !reusedPages.has(album.slug));
+export const buildPhotoAlbums = photoAlbums.filter(album => !reusedPages.has(album.slug));
 export const featuredPhotos = selectFeaturedPhotos(albums);
 
 export const coverOf = (album: Album): Photo =>
