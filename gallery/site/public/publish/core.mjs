@@ -93,7 +93,7 @@ export function publicationFor({ kind, folderName }, photos) {
 
 export function validate(album, photos) {
   if (!photos.length) throw Error('请先选择照片');
-  if (!album.title.trim()) throw Error('未能从文件名识别标题');
+  if (!album.title.trim()) throw Error('作品名称不能为空');
   if (!/^[\p{L}\p{N}_-][\p{L}\p{M}\p{N}_.-]*$/u.test(album.slug)) throw Error('无法生成发布目录，请检查文件或文件夹名称');
   if (album.date && !validDate(album.date)) throw Error('日期无效');
   const names = new Set();

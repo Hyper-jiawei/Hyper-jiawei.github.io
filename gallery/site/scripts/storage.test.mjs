@@ -110,20 +110,104 @@ test('update uploads only new originals, commits config before deleting removed 
   await s.settle(); assert.equal(s.hooks.length, 1);
 });
 
-test('removed cover must be corrected; empty albums and immutable date/slug/title rejected without writes', async () => {
+test('removed cover must be corrected; empty albums, immutable date/slug and blank titles rejected without writes', async () => {
   const bucket = mainBucket(), { s, editing } = await editingFor(bucket);
-  const remaining = editing.photos.slice(2).map(p => ({ ...p }));
-  bucket.calls = [];
-  await assert.rejects(updateAlbum(s.api, editing, editing.album, remaining, undefined, dump), /封面/);
-  remaining[0].cover = true;
-  assert.equal(parseConfig(editConfig(editing, editing.album, remaining, dump)).resources[0].params.cover, true);
-  await assert.rejects(updateAlbum(s.api, editing, editing.album, [], undefined, dump), /选择照片/);
-  assert.throws(() => editConfig(editing, { ...editing.album, date: '2026-11-04' }, editing.photos, dump), /不能改变/);
-  assert.throws(() => editConfig(editing, { ...editing.album, slug: 'other' }, editing.photos, dump), /不能改变/);
-  await assert.rejects(updateAlbum(s.api, editing, { ...editing.album, title: 'Changed' }, editing.photos, undefined, dump), /标题不能改变/);
-  assert.equal(bucket.writes().length, 0);
-  await updateAlbum(s.api, editing, editing.album, remaining, undefined, dump);
-  await s.settle();
+  try {
+    const remaining = editing.photos.slice(2).map(p => ({ ...p }));
+    bucket.calls = [];
+    await assert.rejects(updateAlbum(s.api, editing, editing.album, remaining, undefined, dump), /封面/);
+    remaining[0].cover = true;
+    assert.equal(parseConfig(editConfig(editing, editing.album, remaining, dump)).resources[0].params.cover, true);
+    await assert.rejects(updateAlbum(s.api, editing, editing.album, [], undefined, dump), /选择照片/);
+    for (const change of [{ date: '2026-11-04' }, { slug: 'other' }]) {
+      assert.throws(() => editConfig(editing, { ...editing.album, ...change }, editing.photos, dump), /不能改变/);
+      await assert.rejects(updateAlbum(s.api, editing, { ...editing.album, ...change }, editing.photos, undefined, dump), /不能改变/);
+    }
+    for (const title of ['', ' \t\n　 ']) {
+      assert.throws(() => editConfig(editing, { ...editing.album, title }, editing.photos, dump), /标题|名称/);
+      await assert.rejects(updateAlbum(s.api, editing, { ...editing.album, title }, editing.photos, undefined, dump), /标题|名称/);
+    }
+    assert.equal(bucket.calls.length, 0);
+    await updateAlbum(s.api, editing, editing.album, remaining, undefined, dump);
+  } finally {
+    await s.settle();
+  }
+});
+
+test('title-only rename trims Unicode, quotes and spaces, writes only the original config and reloads without moving the directory', async () => {
+  const originalMetadata = { ...metadata, resources: [...metadata.resources, { src: 'feature 中文 photo.jpg', params: { description: '' } }] };
+  const bucket = mainBucket({ 'albums/trip/index.md': config(originalMetadata) }), { s, editing } = await editingFor(bucket);
+  try {
+    const before = structuredClone(editing);
+    const untouched = new Map([...bucket.objects].filter(([key]) => key !== 'albums/trip/index.md'));
+    const title = '旅行 "引号" 与 \'单引号\' 空 格';
+    bucket.calls = [];
+    const result = await updateAlbum(s.api, editing, { ...editing.album, title: ` \t${title}　 ` }, editing.photos, undefined, dump);
+    assert.equal(result.slug, 'trip'); assert.equal(result.removed, 0);
+    assert.equal(result.etag, bucket.objects.get('albums/trip/index.md').etag);
+    assert.notEqual(result.etag, before.album.etag);
+    assert.deepEqual(bucket.calls.map(c => [c.method, c.key]), [['PUT', 'albums/trip/index.md']]);
+    assert.equal(bucket.calls[0].options.onlyIf.get('if-match'), before.album.etag);
+    const text = bucket.text('albums/trip/index.md');
+    assert.deepEqual(parseConfig(text), { ...originalMetadata, title });
+    assert.ok(text.endsWith(before.body));
+    assert.deepEqual(editing, before);
+    assert.deepEqual(new Map([...bucket.objects].filter(([key]) => key !== 'albums/trip/index.md')), untouched);
+    const list = await listAlbums(s.api, yaml);
+    const entry = list.albums.find(a => a.slug === 'trip');
+    assert.equal(entry.title, title); assert.equal(entry.date, before.album.date); assert.equal(entry.etag, result.etag);
+    assert.deepEqual(list.albums.map(a => a.slug).sort(), ['trip', 'trip-other']);
+    const reloaded = await loadAlbum(s.api, entry, yaml);
+    assert.equal(reloaded.album.title, title); assert.equal(reloaded.album.slug, 'trip');
+    assert.equal(reloaded.album.date, before.album.date); assert.equal(reloaded.album.etag, result.etag);
+    assert.deepEqual(reloaded.metadata, { ...originalMetadata, title });
+    assert.equal(reloaded.body, before.body); assert.deepEqual(reloaded.photos, before.photos);
+    assert.ok(bucket.calls.every(c => c.method !== 'GET' || !/\.jpg$/.test(c.key)));
+    assert.equal(bucket.writes().length, 1);
+  } finally {
+    await s.settle();
+  }
+  assert.equal(s.hooks.length, 1); assert.equal(s.hooks[0].options.method, 'POST');
+});
+
+test('duplicate display titles do not change or retarget the sibling album', async () => {
+  const bucket = mainBucket(), { s, editing } = await editingFor(bucket);
+  try {
+    const untouched = new Map([...bucket.objects].filter(([key]) => key !== 'albums/trip/index.md'));
+    bucket.calls = [];
+    await updateAlbum(s.api, editing, { ...editing.album, title: 'Sibling' }, editing.photos, undefined, dump);
+    assert.deepEqual(bucket.calls.map(c => [c.method, c.key]), [['PUT', 'albums/trip/index.md']]);
+    assert.deepEqual(new Map([...bucket.objects].filter(([key]) => key !== 'albums/trip/index.md')), untouched);
+    const list = await listAlbums(s.api, yaml);
+    assert.deepEqual(list.albums.map(a => [a.slug, a.title]), [['trip-other', 'Sibling'], ['trip', 'Sibling']]);
+    for (const entry of list.albums) {
+      const reloaded = await loadAlbum(s.api, entry, yaml);
+      assert.equal(reloaded.album.slug, entry.slug); assert.equal(reloaded.album.title, 'Sibling');
+    }
+    assert.equal(list.albums.find(a => a.slug === 'trip-other').etag, untouched.get('albums/trip-other/index.md').etag);
+    assert.ok(bucket.calls.every(c => c.method !== 'GET' || !/\.jpg$/.test(c.key)));
+    assert.equal(bucket.writes().length, 1);
+  } finally {
+    await s.settle();
+  }
+  assert.equal(s.hooks.length, 1);
+});
+
+test('stale etag title-only rename preserves the newer config and never reads, writes or deletes originals', async () => {
+  const bucket = mainBucket(), { s, editing } = await editingFor(bucket);
+  try {
+    bucket.seed({ 'albums/trip/index.md': config({ ...metadata, title: '另一设备的新名称' }) });
+    const before = new Map(bucket.objects);
+    bucket.calls = [];
+    await assert.rejects(updateAlbum(s.api, editing, { ...editing.album, title: '过期编辑 "重命名"' }, editing.photos, undefined, dump), /其他设备修改/);
+    assert.deepEqual(bucket.calls.map(c => [c.method, c.key]), [['PUT', 'albums/trip/index.md']]);
+    assert.equal(bucket.calls[0].options.onlyIf.get('if-match'), editing.album.etag);
+    assert.deepEqual(bucket.objects, before);
+    assert.equal(parseConfig(bucket.text('albums/trip/index.md')).title, '另一设备的新名称');
+  } finally {
+    await s.settle();
+  }
+  assert.equal(s.hooks.length, 0);
 });
 
 test('stale config etag stops the update before any deletion; stale list entry cannot load silently', async () => {
@@ -170,9 +254,29 @@ test('forged descriptors, targets and slugs reject before any request', async ()
   }
   const forged = { ...editing, album: { ...editing.album, slug: '../trip' } };
   await assert.rejects(deleteAlbum(s.api, forged), /目标/);
+  await assert.rejects(updateAlbum(s.api, forged, { ...editing.album, title: 'New title' }, editing.photos, undefined, dump), /目标/);
+  await assert.rejects(updateAlbum(s.api, { ...editing, album: { ...editing.album } }, { ...editing.album, title: 'New title' }, editing.photos, undefined, dump), /目标/);
   await assert.rejects(deleteAlbum(s.api, { settings: SETTINGS, album: { ...list.albums.find(a => a.slug === 'trip') } }), /目标/);
   assert.equal(bucket.calls.length, 0);
   await s.settle();
+});
+
+test('tampering with the loaded editing album title or etag still rejects before any request', async () => {
+  const bucket = mainBucket(), { s, editing } = await editingFor(bucket);
+  try {
+    const original = { ...editing.album };
+    bucket.calls = [];
+    for (const change of [{ title: 'Tampered original title' }, { etag: '"forged-version"' }]) {
+      Object.assign(editing.album, change);
+      await assert.rejects(updateAlbum(s.api, editing, { ...original, title: 'Requested rename' }, editing.photos, undefined, dump), /目标/);
+      await assert.rejects(deleteAlbum(s.api, editing), /目标/);
+      await assert.rejects(readPhotoBlob(s.api, editing, editing.photos[0]), /目标/);
+      Object.assign(editing.album, original);
+    }
+    assert.equal(bucket.calls.length, 0);
+  } finally {
+    await s.settle();
+  }
 });
 
 test('malformed front matter, unsafe slugs and duplicate cloud photos fail the whole list', async () => {

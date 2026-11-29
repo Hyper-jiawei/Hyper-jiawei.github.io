@@ -126,7 +126,7 @@ export function editConfig(editing, album, photos, dumpYaml) {
   validateEdit(editing, album, photos);
   const original = loaded.get(editing) ?? editing;
   const metadata = copy(original.metadata);
-  Object.assign(metadata, { title: album.title, date: album.date, categories: copy(album.categories ?? []), description: album.description ?? '', showPalette: album.showPalette });
+  Object.assign(metadata, { title: album.title.trim(), date: album.date, categories: copy(album.categories ?? []), description: album.description ?? '', showPalette: album.showPalette });
   metadata.resources = photos.map(photo => {
     const retained = original.photos.find(p => p.file === photo.file);
     const resource = copy(retained?.resource ?? photo.resource ?? {});
@@ -166,7 +166,6 @@ export async function publishAlbum(api, album, photos, allowUpdate, progress = (
 export async function updateAlbum(api, editing, album, photos, progress = () => {}, dumpYaml) {
   authenticated(api);
   const original = bound(editing);
-  if (album.title !== original.album.title) throw Error('现有专辑的原标题不能改变');
   checkPhotos(original, photos);
   const config = editConfig(editing, album, photos, dumpYaml);
   const slug = original.album.slug;

@@ -60,7 +60,10 @@
           </div>
           <div id="editor" hidden>
             <div class="section-title"><h2><span class="step">2</span><span id="editorTitle">照片与文案</span></h2><span id="selectionDate" role="status"></span></div>
-            <p id="selectionTitle" class="selection-title"></p>
+            <div id="albumName" hidden>
+              <label>专辑名称<input id="title" type="text" required autocomplete="off" aria-describedby="albumNameHelp" placeholder="输入专辑名称"></label>
+              <p id="albumNameHelp" class="hint">新专辑默认使用文件夹名称；多选照片时使用第一张照片名称。可自由修改，存储目录和作品链接保持不变。</p>
+            </div>
             <div id="editActions" hidden>
               <p class="hint">旧照片不会重复上传。添加或移除照片后，点击保存才会更新云端。</p>
               <div class="edit-tools"><label class="picker compact"><span><strong>向专辑添加照片</strong><small>支持多选，保留原有照片</small></span><input id="addPhotos" aria-label="向专辑添加照片" type="file" accept="image/*,.heic,.heif,.tif,.tiff" multiple></label><button id="cancelEdit" class="quiet">取消编辑</button></div>

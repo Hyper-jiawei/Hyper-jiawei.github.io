@@ -16,10 +16,11 @@ let connectionVersion=0, connecting=false, authWrites=Promise.resolve();
 function connectionState(text,state){$('connection').textContent=text;$('connection').dataset.state=state;}
 const scrollToEditor=()=>$('editor').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
 const updateSaved=fn=>authWrites=authWrites.catch(()=>{}).then(fn);
-const fields=['categories','description'];
+const fields=['title','categories','description'];
 const status=(text,error=false)=>{ $('status').textContent=text; $('status').className=error?'error':''; };
 const album=()=>({
   ...(editing?editing.album:publicationFor(selection,photos)), ...selection.legacy,
+  title:$('title').value.trim(),
   categories:!editing&&selection.kind==='single'?[]:$('categories').value.split(/[,，、]/).map(x=>x.trim()).filter(Boolean),
   description:!editing&&selection.kind==='single'?(photos[0]?.description??''):$('description').value,
   showPalette:editing?editing.album.showPalette:true,
@@ -33,7 +34,7 @@ function updateControls(){
   $('connect').textContent=connecting?'验证连接中…':api?'重新连接':'连接 Cloudflare';
   $('disconnect').hidden=!api&&!connecting;
   $('workspace').setAttribute('aria-busy',String(busy||reading));
-  for(const id of [...Object.keys(pickers),'restore','cancelEdit','clearDraft','token','remember'])$(id).disabled=locked;
+  for(const id of [...fields,...Object.keys(pickers),'restore','cancelEdit','clearDraft','token','remember'])$(id).disabled=locked;
   $('addPhotos').disabled=locked||!editing||!api;
   $('allowUpdate').disabled=locked||!!editing;
   $('refreshAlbums').disabled=locked||!api;
@@ -45,13 +46,14 @@ function updateControls(){
 function resetConfig(){$('config').textContent='生成后显示配置';}
 function applySelection(next, items){
   editing=undefined;selection=next;photos=items;fields.forEach(k=>$(k).value='');$('allowUpdate').checked=false;$('albumExtras').open=false;
+  $('title').value=next.legacy?.title??publicationFor(next,items).title;
   resetConfig();$('links').replaceChildren();render();
 }
 function render(){
   const single=!editing&&selection.kind==='single', current=album();
   $('editor').hidden=!photos.length&&!editing;$('emptyEditor').hidden=photos.length>0||!!editing;$('albumExtras').hidden=single;$('editActions').hidden=!editing;
   $('editorTitle').textContent=editing?'编辑往期专辑':single?'单张照片':'专辑照片';
-  $('selectionTitle').textContent=single?'':current.title;
+  $('albumName').hidden=single;
   const dateLabel={folder:'文件夹名称',photo:single?'照片元数据':'最早的照片日期',draft:'原草稿',published:'原专辑日期'}[current.dateSource];
   $('selectionDate').textContent=current.date?`${current.date} · ${dateLabel}`:'未读到日期，发布时留空';
   urls.forEach(URL.revokeObjectURL); urls=[]; $('photos').replaceChildren();
@@ -123,7 +125,7 @@ async function openAlbum(entry){
     const result=await loadAlbum(client,entry,loadYaml);
     if(version!==historyVersion||client!==api)return;
     applySelection({kind:'album'},structuredClone(result.photos));editing=result;
-    $('categories').value=result.album.categories.join('，');$('description').value=result.album.description;$('albumExtras').open=true;
+    $('title').value=result.album.title;$('categories').value=result.album.categories.join('，');$('description').value=result.album.description;$('albumExtras').open=true;
     $('allowUpdate').checked=true;render();
     $('historyStatus').textContent=`已打开「${result.album.title}」，修改后点击「保存专辑修改」。`;
     status('旧照片已保留。添加、移除或修改描述后，点击保存才会更新 Cloudflare 存储。');
@@ -232,7 +234,7 @@ $('restore').onclick=run(async()=>{
     if(photos.length&&!confirm('恢复草稿将替换当前未保存的编辑，继续吗？'))return;
     const {title,slug,date}=saved.values;
     applySelection(saved.selection??{kind:'album',legacy:{title,slug,date,dateSource:'draft'}},saved.photos);
-    fields.forEach(k=>$(k).value=saved.values[k]||'');
+    fields.forEach(k=>$(k).value=saved.values[k]??$(k).value);
     $('allowUpdate').checked=!!saved.allowUpdate;status(api?'草稿已恢复，Cloudflare 保持连接。':'草稿已恢复，请连接发布令牌。');
   }finally{reading=false;updateControls();}
 });
