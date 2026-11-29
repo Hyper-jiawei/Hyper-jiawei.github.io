@@ -84,17 +84,27 @@ export default {
       }
 
       if (request.method === 'GET' && parts.length === 1 && parts[0] === 'albums') {
-        const configs = (await listAll(env.BUCKET, 'albums/')).filter(o => /^albums\/[^/]+\/index\.md$/.test(o.key));
+        const objects = await listAll(env.BUCKET, '');
+        const usage = { bytes: 0, objects: objects.length, referenceBytes: 10000000000, scope: 'bucket' };
+        const configs = [], photosBySlug = new Map();
+        for (const entry of objects) {
+          usage.bytes += entry.size;
+          const match = /^albums\/([^/]+)\/([^/]+)$/.exec(entry.key);
+          if (!match) continue;
+          const [, slug, name] = match;
+          if (name === 'index.md') configs.push(entry);
+          else if (IMAGE.test(name)) {
+            if (!photosBySlug.has(slug)) photosBySlug.set(slug, []);
+            photosBySlug.get(slug).push({ name, size: entry.size, etag: entry.httpEtag });
+          }
+        }
         const albums = await Promise.all(configs.map(async entry => {
           const slug = entry.key.split('/')[1];
           const object = await env.BUCKET.get(entry.key);
           if (!object) return null;
-          const photos = (await listAll(env.BUCKET, `albums/${slug}/`))
-            .filter(o => o.key !== entry.key && !o.key.slice(`albums/${slug}/`.length).includes('/') && IMAGE.test(o.key))
-            .map(o => ({ name: o.key.slice(`albums/${slug}/`.length), size: o.size, etag: o.httpEtag }));
-          return { slug, etag: object.httpEtag, config: await object.text(), photos };
+          return { slug, etag: object.httpEtag, config: await object.text(), photos: photosBySlug.get(slug) ?? [] };
         }));
-        return reply(json({ albums: albums.filter(Boolean) }));
+        return reply(json({ albums: albums.filter(Boolean), usage }, 200, { 'cache-control': 'no-store' }));
       }
 
       if (parts[0] === 'albums' && (parts.length === 2 || parts.length === 3)) {

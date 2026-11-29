@@ -12,10 +12,60 @@ test('every route requires the exact bearer token; failures never touch the buck
     for (const [method, path] of [['GET', '/api/check'], ['GET', '/api/albums'], ['GET', '/api/albums/t'], ['PUT', '/api/albums/t'], ['DELETE', '/api/albums/t']]) {
       const response = await s.request(path, { method, headers });
       assert.equal(response.status, 401);
+      const denied = await response.json();
+      assert.deepEqual(Object.keys(denied), ['message']);
+      assert.ok(!JSON.stringify(denied).includes('test-token'));
     }
   }
   assert.equal(bucket.calls.length, 0);
   await s.settle();
+});
+
+test('album listing paginates the whole bucket once and sums configs, originals and non-album objects', async () => {
+  const files = {
+    'albums/t/index.md': config,
+    'albums/t/a.jpg': 'original A',
+    'albums/t/照片.HEIC': '原图',
+    'albums/t/nested/hidden.jpg': 'nested original',
+    'albums/t/notes.txt': 'album notes',
+    'albums/t-other/index.md': config,
+    'albums/t-other/b.webp': 'original B',
+    'albums/orphan/a.jpg': 'orphan original',
+    'backups/data.bin': 'not an album',
+    'root.txt': '',
+  };
+  const bucket = new FakeBucket(2); bucket.seed(files);
+  const s = server(bucket);
+  try {
+    const response = await s.request('/api/albums', { headers: auth });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    const data = await response.json();
+    assert.deepEqual(data.usage, { bytes: Object.values(files).reduce((n, value) => n + Buffer.byteLength(value), 0), objects: 10, referenceBytes: 10000000000, scope: 'bucket' });
+    assert.deepEqual(data.albums.map(a => a.slug).sort(), ['t', 't-other']);
+    assert.deepEqual(data.albums.find(a => a.slug === 't').photos.map(p => p.name), ['a.jpg', '照片.HEIC']);
+    assert.equal(data.albums.find(a => a.slug === 't-other').photos[0].name, 'b.webp');
+    assert.ok(data.albums.every(a => a.config === config));
+    assert.deepEqual(bucket.calls.filter(c => c.method === 'LIST'), [undefined, '2', '4', '6', '8'].map(cursor => ({ method: 'LIST', prefix: '', cursor })));
+    assert.deepEqual(bucket.calls.filter(c => c.method === 'GET').map(c => c.key).sort(), ['albums/t-other/index.md', 'albums/t/index.md']);
+    assert.equal(bucket.writes().length, 0);
+    assert.ok(!JSON.stringify(data).includes('test-token'));
+    assert.ok(!JSON.stringify(data).includes(s.env.DEPLOY_HOOK));
+  } finally { await s.settle(); }
+});
+
+test('empty buckets return zero usage and configs removed after listing do not hide listed usage', async () => {
+  const bucket = new FakeBucket(), s = server(bucket);
+  try {
+    assert.deepEqual(await (await s.request('/api/albums', { headers: auth })).json(), { albums: [], usage: { bytes: 0, objects: 0, referenceBytes: 10000000000, scope: 'bucket' } });
+    bucket.seed({ 'albums/t/index.md': config, 'albums/t/a.jpg': 'original' });
+    bucket.get = async () => null;
+    const data = await (await s.request('/api/albums', { headers: auth })).json();
+    assert.deepEqual(data.albums, []);
+    assert.equal(data.usage.bytes, Buffer.byteLength(config) + Buffer.byteLength('original'));
+    assert.equal(data.usage.objects, 2);
+    assert.equal(bucket.writes().length, 0);
+  } finally { await s.settle(); }
 });
 
 test('CORS preflight answers without a token and echoes the requesting origin', async () => {
