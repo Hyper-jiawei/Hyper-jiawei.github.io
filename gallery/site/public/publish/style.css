@@ -141,6 +141,10 @@ pre { margin: 8px 0 16px; padding: 16px; max-height: 400px; overflow: auto; bord
 .photo > button { justify-self: start; margin-top: 8px; }
 .photo textarea { min-height: 76px; }
 .photo .controls { margin-top: 4px; }
+.photo-place { grid-column: 2; display: flex; gap: 7px; align-items: flex-start; margin: 8px 0 0; font-size: 13px; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
+.photo-place svg { flex: none; width: 14px; height: 14px; margin-top: 3px; fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linejoin: round; }
+.photo-place.pending { color: var(--muted); font-size: 12px; }
+.photo-place-retry { font-size: 12px; }
 .controls label { margin: 0; }
 .photo-actions { justify-content: flex-end; }
 .photo-actions button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 8px 10px; }
@@ -227,7 +231,7 @@ pre { margin: 8px 0 16px; padding: 16px; max-height: 400px; overflow: auto; bord
   .history-panel { border-left: 0; border-top: 1px solid var(--line); }
   .photo { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }
   .photo img, .photo-placeholder { grid-row: 1; width: 72px; height: 72px; }
-  .photo > label, .photo > .controls, .photo > button { grid-column: 1 / -1; }
+  .photo > label, .photo > .controls, .photo > button, .photo-place { grid-column: 1 / -1; }
   .photo-name { font-size: 15px; }
   .photo > label { margin-top: 4px; }
   .photo .controls { margin-top: 0; }

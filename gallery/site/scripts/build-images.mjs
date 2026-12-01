@@ -107,6 +107,15 @@ function toDate(v) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 }
 
+function coordsOf(v) {
+  return v && Number.isFinite(v.lat) && Number.isFinite(v.lon) && Math.abs(v.lat) <= 90 && Math.abs(v.lon) <= 180
+    ? { lat: v.lat, lon: v.lon } : null;
+}
+
+function placeOf(params) {
+  return typeof params?.location === 'string' && params.location.trim() ? params.location.trim() : null;
+}
+
 function fmtNumber(v, digits) {
   if (v == null || Number.isNaN(Number(v))) return null;
   const n = Number(v);
@@ -658,6 +667,7 @@ async function main() {
         const params = resources.find(r => r.src === photo.file)?.params ?? {};
         photo.featured = featuredRank(params.featured); photo.description = params.description ?? null;
         photo.captureDate = toDate(params.captureDate) ?? photo.captureDate;
+        photo.location = placeOf(params); photo.coordinates = coordsOf(params.coordinates);
       }
       album.cover = resources.find(r => r.params?.cover)?.src ?? album.cover;
       album.prepared = true;
@@ -697,7 +707,8 @@ async function main() {
         .filter((f) => !hidden.has(f)).map((file) => {
           const resource = resources.find((r) => r.src === file);
           return { file, title: path.parse(file).name, description: resource?.params?.description ?? null,
-            captureDate: toDate(resource?.params?.captureDate), featured: featuredRank(resource?.params?.featured) };
+            captureDate: toDate(resource?.params?.captureDate), featured: featuredRank(resource?.params?.featured),
+            location: placeOf(resource?.params), coordinates: coordsOf(resource?.params?.coordinates) };
         }),
     };
     albums.push(album);

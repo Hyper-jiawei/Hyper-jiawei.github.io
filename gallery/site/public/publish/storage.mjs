@@ -90,7 +90,7 @@ export async function loadAlbum(api, entry, loadYaml) {
   const photos = order.map(file => {
     const resource = copy(resources.find(r => r.src === file) ?? { src: file });
     const params = copy(resource.params ?? {});
-    return { file, remote: descriptor(files.find(f => f.name === file)), date: params.captureDate ?? '', description: params.description ?? '', cover: file === cover, featured: params.featured, params, resource };
+    return { file, remote: descriptor(files.find(f => f.name === file)), date: params.captureDate ?? '', description: params.description ?? '', cover: file === cover, featured: params.featured, coords: params.coordinates, params, resource };
   });
   const album = { title: metadata.title ?? slug, slug, date: metadata.date ?? '', dateSource: 'published', categories: copy(metadata.categories ?? []), description: metadata.description ?? metadata.params?.description ?? '', showPalette: (metadata.showPalette ?? metadata.params?.showPalette ?? false) === true, metadata: copy(metadata), etag: version };
   const editing = { settings: SETTINGS, album, metadata, body, photos };

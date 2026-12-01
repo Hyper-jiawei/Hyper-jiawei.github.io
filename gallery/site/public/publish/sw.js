@@ -1,5 +1,5 @@
-const CACHE='hyper-publish-v12';
-const SHELL=['./','./index.html','./style.css','./app.mjs','./connection.mjs','./core.mjs','./config.mjs','./storage.mjs','./rebuild-status.mjs','./upload-queue.mjs','./heic-preview.mjs','./album-yaml.js','./photo-exif.js','./icon.svg','./icon.png','./manifest.webmanifest'];
+const CACHE='hyper-publish-v13';
+const SHELL=['./','./index.html','./style.css','./app.mjs','./connection.mjs','./core.mjs','./config.mjs','./storage.mjs','./rebuild-status.mjs','./upload-queue.mjs','./heic-preview.mjs','./photo-place.mjs','./album-yaml.js','./photo-exif.js','./icon.svg','./icon.png','./manifest.webmanifest'];
 // The 2 MiB HEIC decoder is cached on first use, not precached for every visitor.
 const LAZY=['./photo-heic.js'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL))));

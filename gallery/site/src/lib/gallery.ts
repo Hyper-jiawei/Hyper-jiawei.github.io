@@ -39,6 +39,9 @@ export interface Photo {
   thumbnails?: Variant[];
   exif: Exif | null;
   captureDate?: string | null;
+  /** Detailed street address resolved from GPS while publishing; absent when the photo has no location. */
+  location?: string | null;
+  coordinates?: { lat: number; lon: number } | null;
   uploadedAt?: string | null;
   tone?: { hue: number; chroma: number; share: number; lightness: number; cast?: [number, number] };
   /** Four main colours, most widespread first (hex). */
@@ -149,6 +152,9 @@ export function exifLine(e: Exif | null) {
   if (!e) return "";
   return [e.focal, e.aperture, e.shutter, e.iso].filter(Boolean).join("  ·  ");
 }
+
+export const formatCoords = ({ lat, lon }: { lat: number; lon: number }) =>
+  `${Math.abs(lat).toFixed(4)}°${lat >= 0 ? "N" : "S"} ${Math.abs(lon).toFixed(4)}°${lon >= 0 ? "E" : "W"}`;
 
 /** Catalogue number, counting up from the oldest public album ("No. 001"). */
 export function numberOf(album: Album) {

@@ -17,6 +17,7 @@ import {
   neighbours,
   numberOf,
   exifLine,
+  formatCoords,
   pad2,
   stageSizes,
   firstPhotoSizes,
@@ -157,6 +158,19 @@ if (!single) {
                   </>
                 ))}
               </p>
+              {photo.location && (
+                <div class="place">
+                  <p class="label">{tr.album.place}</p>
+                  <p class="place-line">
+                    <svg class="place-pin" aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="M12 21.5S5 16.4 5 10.6a7 7 0 0 1 14 0c0 5.8-7 10.9-7 10.9Z" />
+                      <circle cx="12" cy="10.6" r="2.5" />
+                    </svg>
+                    <span class="place-address">{photo.location}</span>
+                  </p>
+                  {photo.coordinates && <p class="place-coords num">{formatCoords(photo.coordinates)}</p>}
+                </div>
+              )}
               {album.description && <p class="photo-story">{album.description}</p>}
               {exifRows.length > 0 && (
                 <dl class="exif">
@@ -511,6 +525,45 @@ if (!single) {
     letter-spacing: 0.12em;
     /* Words in the sans, as on the cards: Latin in the mono ran long and loud. */
     font-family: var(--font-sans);
+  }
+  /* Where the photograph was made: a museum-label place line, only when known. */
+  .place {
+    display: grid;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .place .label {
+    margin: 0;
+    font-size: 9.5px;
+    color: var(--fg-faint);
+  }
+  .place-line {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin: 0;
+  }
+  .place-pin {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    margin-top: 3px;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.7;
+    stroke-linejoin: round;
+  }
+  .place-address {
+    font: 500 14px/1.55 var(--font-cn);
+    letter-spacing: 0.02em;
+    overflow-wrap: anywhere;
+  }
+  .place-coords {
+    margin: 0;
+    padding-left: 22px;
+    font: 300 11px/1.4 var(--font-mono);
+    color: var(--fg-faint);
+    letter-spacing: 0.08em;
   }
   .exif {
     display: grid;

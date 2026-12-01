@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Gallery 发布">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://nominatim.openstreetmap.org; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon.png">
   <link rel="stylesheet" href="./style.css">
@@ -50,7 +50,7 @@
             </details>
             <button id="restore" class="quiet">恢复本机草稿</button>
           </div>
-          <p class="hint">支持 JPEG、PNG、WebP、HEIC、TIFF。文件夹只读取顶层照片，标题与日期自动识别。</p>
+          <p class="hint">支持 JPEG、PNG、WebP、HEIC、TIFF。文件夹只读取顶层照片，标题与日期自动识别。含定位的照片（如 iPhone HEIC）会向 OpenStreetMap 解析详细拍摄地址并随配置保存；没有定位的照片自动忽略。</p>
         </section>
 
         <section class="stage editor-stage" aria-label="整理内容">

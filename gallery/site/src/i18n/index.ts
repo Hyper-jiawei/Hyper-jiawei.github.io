@@ -128,6 +128,7 @@ type Dict = {
     photoInfo: string;
     scrollInfo: string;
     palette: string;
+    place: string;
     paletteAria: (colors: string) => string;
     miniPaletteAria: (colors: string) => string;
     frames: (n: number) => string;
@@ -211,6 +212,7 @@ export const ui: Record<Lang, Dict> = {
       photoInfo: "照片信息",
       scrollInfo: "滚动照片信息",
       palette: editorialEnglish.palette,
+      place: "拍摄地点",
       paletteAria: (colors) => `照片主色：${colors}`,
       miniPaletteAria: (colors) => `主色：${colors}`,
       frames: editorialEnglish.frames,
@@ -285,6 +287,7 @@ export const ui: Record<Lang, Dict> = {
       photoInfo: "Photo details",
       scrollInfo: "Scroll the photo details",
       palette: editorialEnglish.palette,
+      place: "Location",
       paletteAria: (colors) => `Photo colours: ${colors}`,
       miniPaletteAria: (colors) => `Colours: ${colors}`,
       frames: editorialEnglish.frames,
@@ -402,6 +405,7 @@ export const ui: Record<Lang, Dict> = {
       photoInfo: "写真情報",
       scrollInfo: "写真情報をスクロール",
       palette: editorialEnglish.palette,
+      place: "撮影地",
       paletteAria: (colors) => `写真の主要色：${colors}`,
       miniPaletteAria: (colors) => `主要色：${colors}`,
       frames: editorialEnglish.frames,

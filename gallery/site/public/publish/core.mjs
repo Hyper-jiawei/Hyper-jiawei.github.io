@@ -26,7 +26,7 @@ export function enableHeicBrands(fileParsers) {
 const CREATION_FIELDS = ['DateTimeOriginal', 'CreateDate'];
 const CREATION_TAGS = { reviveValues: false, pick: CREATION_FIELDS };
 
-async function webpExif(file) {
+export async function webpExif(file) {
   const header = new DataView(await file.slice(0, 12).arrayBuffer());
   if (header.byteLength < 12 || header.getUint32(0) !== 0x52494646 || header.getUint32(8) !== 0x57454250) return null;
   const end = Math.min(file.size, header.getUint32(4, true) + 8);

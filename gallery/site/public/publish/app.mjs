@@ -1,11 +1,12 @@
 import { connectionVault } from './connection.mjs';
 import { configFor, storage, selectedFiles, enableHeicBrands, readPhotoDate, publicationFor, photoTitle } from './core.mjs';
-import { fileParsers, parse as parseExif } from './photo-exif.js';
+import { fileParsers, parse as parseExif, gps } from './photo-exif.js';
 import { listAlbums, loadAlbum, editConfig, updateAlbum, deleteAlbum, readPhotoBlob, publishAlbum } from './storage.mjs';
 import { load, dump, CORE_SCHEMA } from './album-yaml.js';
 import { rebuildMonitor } from './rebuild-status.mjs';
 import { uploadQueue, taskView, elapsed, readReceipts, writeReceipts } from './upload-queue.mjs';
 import { isHeic, heicPreview } from './heic-preview.mjs';
+import { photoCoords, resolvePlace, settlePlaces } from './photo-place.mjs';
 const loadYaml=text=>load(text,{schema:CORE_SCHEMA});
 const dumpYaml=value=>dump(value,{schema:CORE_SCHEMA,lineWidth:-1,noRefs:true});
 enableHeicBrands(fileParsers);
@@ -159,6 +160,29 @@ function updateControls(){
   queueHistoryRefresh();
 }
 function resetConfig(){$('config').textContent='生成后显示配置';}
+function placeLine(p){
+  if(!p.coords)return null;
+  if(p.params?.location){
+    const line=document.createElement('p');line.className='photo-place';line.dataset.place=p.file;
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+    const pin=document.createElementNS(svg.namespaceURI,'path');pin.setAttribute('d','M12 21.5S5 16.4 5 10.6a7 7 0 0 1 14 0c0 5.8-7 10.9-7 10.9Z');
+    const dot=document.createElementNS(svg.namespaceURI,'circle');dot.setAttribute('cx','12');dot.setAttribute('cy','10.6');dot.setAttribute('r','2.5');
+    svg.append(pin,dot);line.append(svg,document.createTextNode(p.params.location));return line;
+  }
+  if(p.placeError){const retry=document.createElement('button');retry.className='quiet photo-place-retry';retry.dataset.place=p.file;retry.textContent='地址解析失败 · 重试';retry.onclick=()=>{void resolvePlace(p).then(()=>updatePlace(p));};return retry;}
+  const pending=document.createElement('p');pending.className='hint photo-place pending';pending.dataset.place=p.file;pending.textContent='正在解析拍摄地址…';return pending;
+}
+function updatePlace(p,card){
+  const scope=card??$('photos');
+  const node=scope.querySelector(`[data-place="${CSS.escape(p.file)}"]`);
+  const next=placeLine(p);
+  if(node&&next)node.replaceWith(next);
+  else if(node)node.remove();
+  else if(next&&card)card.querySelector('.photo-head').after(next);
+}
+function startPlaces(){
+  for(const p of photos)if(p.coords&&!p.params?.location)void resolvePlace(p).then(()=>updatePlace(p));
+}
 function applySelection(next, items){
   editing=undefined;selection=next;photos=items;fields.forEach(k=>$(k).value='');$('allowUpdate').checked=false;$('albumExtras').open=false;
   $('title').value=next.legacy?.title??publicationFor(next,items).title;
@@ -195,8 +219,11 @@ function render(){
     const name=document.createElement('strong');name.className='photo-name';name.textContent=photoTitle(p.file);
     info.append(name,document.createTextNode(`${p.file} · ${(photoSize(p)/1024**2).toFixed(2)} MiB${single?'':` · ${p.date||'未记录原始日期'}`}${p.params?.hidden?' · 隐藏照片':''}`));
     head.append(visual,info);card.append(head);
+    const place=placeLine(p);if(place)card.append(place);
     if(p.blob)showPreview(p.blob);
-    else if(p.remote){const preview=document.createElement('button');preview.textContent='加载原图预览';preview.onclick=run(async()=>{if(!api||!editing)throw Error('请重新连接并打开专辑');const current=editing,version=historyVersion,client=api;preview.disabled=true;try{const blob=await readPhotoBlob(client,current,p);if(version!==historyVersion||editing!==current||!preview.isConnected)return;showPreview(blob);preview.remove();}finally{preview.disabled=false;}});card.append(preview);}
+    else if(p.remote){const preview=document.createElement('button');preview.textContent='加载原图预览';preview.onclick=run(async()=>{if(!api||!editing)throw Error('请重新连接并打开专辑');const current=editing,version=historyVersion,client=api;preview.disabled=true;try{const blob=await readPhotoBlob(client,current,p);if(version!==historyVersion||editing!==current||!preview.isConnected)return;showPreview(blob);preview.remove();
+      if(!p.params?.location){p.coords??=await photoCoords(blob,gps);if(p.coords){p.params={...p.params,coordinates:p.coords};void resolvePlace(p).then(()=>updatePlace(p,card));}}
+    }finally{preview.disabled=false;}});card.append(preview);}
     const desc=document.createElement('label');desc.textContent='照片描述（可留空）';const area=document.createElement('textarea');area.rows=2;area.value=p.description;area.oninput=()=>{p.description=area.value;resetConfig();};desc.append(area);card.append(desc);
     const checks=document.createElement('div');checks.className='controls';
     for(const [type,text,key] of [['radio','专辑封面','cover'],['checkbox','首页精选','featured']]){
@@ -259,7 +286,7 @@ async function openAlbum(entry){
     if(version!==historyVersion||client!==api)return;
     applySelection({kind:'album'},structuredClone(result.photos));editing=result;
     $('title').value=result.album.title;$('categories').value=result.album.categories.join('，');$('description').value=result.album.description;$('albumExtras').open=true;
-    $('allowUpdate').checked=true;render();
+    $('allowUpdate').checked=true;render();startPlaces();
     $('historyStatus').textContent=`已打开「${result.album.title}」，修改后点击「保存专辑修改」。`;
     status('旧照片已保留。添加、移除或修改描述后，点击保存才会更新 Cloudflare 存储。');
     scrollToEditor();
@@ -291,9 +318,9 @@ $('addPhotos').onchange=run(async()=>{
   const current=editing,version=historyVersion;reading=true;updateControls();
   try{
     const items=[];
-    for(const file of next.files)items.push({file:file.name,blob:file,date:await readPhotoDate(file,parseExif),description:'',cover:false});
+    for(const file of next.files){const coords=await photoCoords(file,gps);items.push({file:file.name,blob:file,date:await readPhotoDate(file,parseExif),description:'',cover:false,coords,params:coords?{coordinates:coords}:{}});}
     if(version!==historyVersion||editing!==current)return;
-    photos.push(...items);if(!photos.some(p=>p.cover))photos[0].cover=true;resetConfig();render();status('新照片已添加到编辑中，尚未上传。');
+    photos.push(...items);if(!photos.some(p=>p.cover))photos[0].cover=true;resetConfig();render();startPlaces();status('新照片已添加到编辑中，尚未上传。');
   }finally{reading=false;updateControls();}
 });
 fields.forEach(id=>$(id).addEventListener('input',resetConfig));
@@ -306,9 +333,11 @@ for(const [id,kind] of Object.entries(pickers))$(id).onchange=run(async()=>{
     const items=[];
     for(const file of next.files){
       status(`正在读取原始日期 ${items.length+1}/${next.files.length} · ${file.name}`);
-      items.push({file:file.name,blob:file,date:await readPhotoDate(file,parseExif),description:'',cover:!items.length});
+      const coords=await photoCoords(file,gps);
+      items.push({file:file.name,blob:file,date:await readPhotoDate(file,parseExif),description:'',cover:!items.length,coords,params:coords?{coordinates:coords}:{}});
     }
     applySelection({kind:next.kind,folderName:next.folderName},items);
+    startPlaces();
     status('照片已选好，可以添加描述。未上传任何照片。');
   }finally{reading=false;updateControls();}
 });
@@ -371,16 +400,17 @@ $('restore').onclick=run(async()=>{
     const {title,slug,date}=saved.values;
     applySelection(saved.selection??{kind:'album',legacy:{title,slug,date,dateSource:'draft'}},saved.photos);
     fields.forEach(k=>$(k).value=saved.values[k]??$(k).value);
-    $('allowUpdate').checked=!!saved.allowUpdate;status(api?'草稿已恢复，Cloudflare 保持连接。':'草稿已恢复，请连接发布令牌。');
+    $('allowUpdate').checked=!!saved.allowUpdate;startPlaces();status(api?'草稿已恢复，Cloudflare 保持连接。':'草稿已恢复，请连接发布令牌。');
   }finally{reading=false;updateControls();}
 });
 $('clearDraft').onclick=run(async()=>{if(confirm('清除这台设备保存的草稿？不会删除已发布内容或系统相册原图。')){await draft('delete');status('本机草稿已清除');}});
 $('publish').onclick=run(async()=>{
   if(!api){$('token').closest('details').open=true;$('token').focus();throw Error('请先连接发布令牌再发布');}
-  generateConfig();
   const current=album(),previous=editing;
   const message=previous?`将「${current.title}」保存为 ${photos.length} 张照片，更新 Cloudflare R2 中的 albums/${current.slug}/。保留的旧照片无需重新上传，移除的照片将从云端存储删除。是否继续？`:`将「${current.title}」的 ${photos.length} 张原图和配置上传到 Cloudflare R2 的 albums/${current.slug}/。是否继续？`;
   if(!confirm(message))return;
+  await settlePlaces();
+  generateConfig();
   uploads.enqueue({album:current,photos,selection,target:previous,allowUpdate:$('allowUpdate').checked});
   // The submitted values now belong to the queue, not the next editor session.
   applySelection({kind:'single'},[]);
