@@ -7,11 +7,13 @@ import { load, CORE_SCHEMA } from 'js-yaml';
 const enabled = process.env.PUBLISHER_BROWSER_TEST === '1';
 const shell = new URL('../public/publish/', import.meta.url);
 
-test('publisher shell exposes stage/queue checks and only caches safe v11 modules', async () => {
+test('publisher shell exposes stage/queue checks and only caches safe v12 modules', async () => {
   const html = await readFile(new URL('index.html', shell), 'utf8'), sw = await readFile(new URL('sw.js', shell), 'utf8');
   for (const id of ['publishTasks', 'buildStatus', 'buildQueue', 'buildChecked', 'checkBuild', 'retryBuild', 'taskList', 'taskAnnouncement', 'taskSummary']) assert.ok(html.includes(`id="${id}"`));
-  assert.match(sw, /hyper-publish-v11/); assert.match(sw, /'\.\/upload-queue\.mjs'/); assert.match(sw, /'\.\/rebuild-status\.mjs'/);
+  assert.match(sw, /hyper-publish-v12/); assert.match(sw, /'\.\/upload-queue\.mjs'/); assert.match(sw, /'\.\/rebuild-status\.mjs'/); assert.match(sw, /'\.\/heic-preview\.mjs'/);
+  assert.equal(/addAll\(SHELL\)/.test(sw), true); assert.equal(/SHELL=\[[^\]]*photo-heic/.test(sw), false, 'HEIC decoder must not be precached');
   assert.equal(sw.includes('receipts'), false); assert.equal(sw.includes("'./api"), false);
+  assert.match(html, /script-src 'self' 'wasm-unsafe-eval'/, 'HEIC decoder needs WebAssembly compilation');
 });
 
 test('local Chrome: queue snapshots, real XHR bytes, merged build revisions, reconnect, retry and 320px layout', { skip: !enabled, timeout: 60000 }, async () => {
@@ -51,7 +53,7 @@ test('local Chrome: queue snapshots, real XHR bytes, merged build revisions, rec
       }
       const name = path === '/publish/' ? 'index.html' : path.replace(/^\/publish\//, '');
       if (!/^[\w.-]+$/.test(name) || name.endsWith('.test.mjs')) { res.writeHead(404); res.end(); return; }
-      const source = name === 'album-yaml.js' ? new URL('../../node_modules/js-yaml/dist/js-yaml.mjs', shell) : name === 'photo-exif.js' ? new URL('../../node_modules/exifr/dist/full.esm.mjs', shell) : new URL(name, shell);
+      const source = name === 'album-yaml.js' ? new URL('../../node_modules/js-yaml/dist/js-yaml.mjs', shell) : name === 'photo-exif.js' ? new URL('../../node_modules/exifr/dist/full.esm.mjs', shell) : name === 'photo-heic.js' ? new URL('../../node_modules/libheif-js/libheif-wasm/libheif-bundle.mjs', shell) : new URL(name, shell);
       const bytes = await readFile(source);
       res.writeHead(200, { 'Content-Type': name.endsWith('.html') ? 'text/html' : name.endsWith('.css') ? 'text/css' : /\.(mjs|js)$/.test(name) ? 'text/javascript' : 'application/octet-stream' }); res.end(bytes);
     } catch { if (!res.headersSent) res.writeHead(500); res.end(); }
@@ -115,4 +117,58 @@ test('local Chrome: queue snapshots, real XHR bytes, merged build revisions, rec
     for (const width of [320, 390, 768, 1440]) { await page.setViewportSize({ width, height: 900 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `overflow at ${width}`); }
     assert.deepEqual(errors, []);
   } finally { releaseFirst(); await browser.close(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('local Chrome: HEIC selection decodes a real preview and publishes the untouched original', { skip: !enabled, timeout: 60000 }, async () => {
+  const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || '/Users/hyper/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs');
+  const original = await readFile(new URL('./fixtures/phone.heic', import.meta.url));
+  const uploaded = [];
+  let configBody = '';
+  const json = (res, status, value) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(value)); };
+  const server = createServer(async (req, res) => {
+    try {
+      const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      if (path.startsWith('/api/')) {
+        if (req.headers.authorization !== 'Bearer local-test-only') { json(res, 401, { message: 'denied' }); return; }
+        if (path === '/api/check') { json(res, 200, { ok: true }); return; }
+        if (path === '/api/rebuild' && req.method === 'GET') { json(res, 200, { requestedRevision: 1, publishedRevision: 0, status: 'building', active: { id: 'one', revision: 1 } }); return; }
+        const parts = path.split('/'), slug = parts[3], file = parts[4];
+        if (req.method === 'GET') { json(res, 404, { message: 'missing' }); return; }
+        const chunks = []; for await (const chunk of req) chunks.push(chunk);
+        const body = Buffer.concat(chunks);
+        if (file) { uploaded.push({ file, type: req.headers['content-type'], body }); json(res, 200, { etag: '"photo"' }); return; }
+        configBody = body.toString(); json(res, 200, { etag: '"config-1"', rebuild: { revision: 1 } }); return;
+      }
+      const name = path === '/publish/' ? 'index.html' : path.replace(/^\/publish\//, '');
+      if (!/^[\w.-]+$/.test(name)) { res.writeHead(404); res.end(); return; }
+      const source = name === 'album-yaml.js' ? new URL('../../node_modules/js-yaml/dist/js-yaml.mjs', shell) : name === 'photo-exif.js' ? new URL('../../node_modules/exifr/dist/full.esm.mjs', shell) : name === 'photo-heic.js' ? new URL('../../node_modules/libheif-js/libheif-wasm/libheif-bundle.mjs', shell) : new URL(name, shell);
+      res.writeHead(200, { 'Content-Type': name.endsWith('.html') ? 'text/html' : name.endsWith('.css') ? 'text/css' : /\.(mjs|js)$/.test(name) ? 'text/javascript' : 'application/octet-stream' }); res.end(await readFile(source));
+    } catch { if (!res.headersSent) res.writeHead(500); res.end(); }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }), page = await context.newPage(), errors = [];
+  page.on('pageerror', error => errors.push(error.message)); page.on('dialog', dialog => dialog.accept());
+  try {
+    await page.goto(`http://127.0.0.1:${server.address().port}/publish/`);
+    await page.locator('#cloudConnection').evaluate(node => { node.open = true; });
+    await page.locator('#remember').uncheck(); await page.locator('#token').fill('local-test-only'); await page.locator('#connect').click();
+    await page.waitForFunction(() => document.getElementById('connection').dataset.state === 'connected');
+    await page.locator('#albumFiles').setInputFiles([{ name: '手机.heic', mimeType: 'image/heic', buffer: original }]);
+    await page.waitForFunction(() => !document.getElementById('publish').disabled);
+    await page.waitForFunction(() => { const img = document.querySelector('#photos .photo img'); return img && img.complete && img.naturalWidth > 0; }, { timeout: 30000 });
+    assert.equal(await page.locator('#photos .photo img').getAttribute('alt'), '照片 1');
+    assert.equal(await page.locator('#photos .photo-placeholder').count(), 0, 'HEIC must not leave a broken placeholder');
+    const dimensions = await page.evaluate(() => { const img = document.querySelector('#photos .photo img'); return { w: img.naturalWidth, h: img.naturalHeight }; });
+    assert.ok(dimensions.w > 0 && dimensions.h > 0);
+    await page.locator('#title').fill('手机 HEIC 辑');
+    await page.locator('#publish').click();
+    await page.waitForFunction(() => document.querySelector('.task-row')?.textContent.includes('修订'));
+    assert.equal(uploaded.length, 1);
+    assert.equal(uploaded[0].file, '手机.heic');
+    assert.deepEqual(uploaded[0].body, original, 'published bytes must equal the untouched HEIC original');
+    assert.match(uploaded[0].type, /heic|heif|octet-stream/);
+    assert.match(configBody, /手机\.heic/);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
 });

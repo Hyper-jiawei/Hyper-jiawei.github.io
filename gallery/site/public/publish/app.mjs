@@ -5,6 +5,7 @@ import { listAlbums, loadAlbum, editConfig, updateAlbum, deleteAlbum, readPhotoB
 import { load, dump, CORE_SCHEMA } from './album-yaml.js';
 import { rebuildMonitor } from './rebuild-status.mjs';
 import { uploadQueue, taskView, elapsed, readReceipts, writeReceipts } from './upload-queue.mjs';
+import { isHeic, heicPreview } from './heic-preview.mjs';
 const loadYaml=text=>load(text,{schema:CORE_SCHEMA});
 const dumpYaml=value=>dump(value,{schema:CORE_SCHEMA,lineWidth:-1,noRefs:true});
 enableHeicBrands(fileParsers);
@@ -175,7 +176,21 @@ function render(){
     const card=document.createElement('article');card.className='photo';
     const head=document.createElement('div');head.className='photo-head';
     const visual=document.createElement('div');visual.className='photo-placeholder';visual.textContent=p.remote?'已发布原图':'照片';
-    const showPreview=blob=>{const img=document.createElement('img'),url=URL.createObjectURL(blob);urls.push(url);img.src=url;img.alt='照片 '+(i+1);img.loading='lazy';img.onerror=()=>{img.removeAttribute('src');img.alt='HEIC / 原图';};visual.replaceWith(img);};
+    const fallback=label=>{const box=document.createElement('div');box.className='photo-placeholder';box.textContent=label;return box;};
+    const showPreview=blob=>{
+      if(isHeic(p.file)){
+        visual.textContent='正在解析 HEIC 预览…';
+        heicPreview(blob).then(preview=>{
+          if(!visual.isConnected)return;
+          const img=document.createElement('img'),url=URL.createObjectURL(preview);urls.push(url);
+          img.src=url;img.alt='照片 '+(i+1);img.loading='lazy';
+          img.onerror=()=>img.replaceWith(fallback('HEIC / 原图'));
+          visual.replaceWith(img);
+        }).catch(()=>{if(visual.isConnected)visual.replaceWith(fallback('HEIC / 原图'));});
+        return;
+      }
+      const img=document.createElement('img'),url=URL.createObjectURL(blob);urls.push(url);img.src=url;img.alt='照片 '+(i+1);img.loading='lazy';img.onerror=()=>img.replaceWith(fallback('原图暂无法预览'));visual.replaceWith(img);
+    };
     const info=document.createElement('div');info.className='file-info';
     const name=document.createElement('strong');name.className='photo-name';name.textContent=photoTitle(p.file);
     info.append(name,document.createTextNode(`${p.file} · ${(photoSize(p)/1024**2).toFixed(2)} MiB${single?'':` · ${p.date||'未记录原始日期'}`}${p.params?.hidden?' · 隐藏照片':''}`));

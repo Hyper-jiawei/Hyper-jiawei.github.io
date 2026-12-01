@@ -148,7 +148,7 @@ function finishFailure(state, error, now, automatic = false) {
 
 async function marker(fetcher, url, job) {
   try {
-    const response = await fetcher(url, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10_000) });
+    const response = await fetcher(url, { cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(10_000) });
     if (!response.ok) return response.status === 404 ? false : null;
     const data = await response.json();
     return data.id === job.id && Number.isSafeInteger(data.revision) && data.revision >= job.revision;
@@ -157,6 +157,27 @@ async function marker(fetcher, url, job) {
 
 export async function tick(env, { now = Date.now(), fetcher = globalThis.fetch, uuid = () => crypto.randomUUID() } = {}) {
   let snapshot = (await read(env)).state;
+  const late = snapshot.last;
+  if (late?.status === 'failed' && late.completedAt && late.deploymentUrl &&
+      (!snapshot.productionVerified || late.revision > snapshot.publishedRevision)) {
+    const immutable = await marker(fetcher, late.deploymentUrl + '/_publisher-build.json', late);
+    const production = await marker(fetcher, PRODUCTION_MARKER, late);
+    if (immutable && production) {
+      const recovered = await change(env, state => {
+        if (state.last?.id !== late.id || (state.productionVerified && state.publishedRevision >= late.revision)) return unchanged(false);
+        state.publishedRevision = Math.max(state.publishedRevision, late.revision);
+        state.productionVerified = true;
+        state.last = { ...state.last, status: 'live', finishedAt: timestamp(now) };
+        if (state.active?.status === 'queued' && !state.active.deploymentUrl && state.active.revision <= state.publishedRevision) state.active = null;
+        if (!state.active) {
+          state.status = state.requestedRevision > state.publishedRevision ? 'queued' : 'live';
+          state.attempts = 0; state.nextRetryAt = null; state.error = null;
+        }
+        return write(true);
+      }, now);
+      if (recovered) return;
+    }
+  }
   if (snapshot.active) {
     const job = snapshot.active;
     const immutable = job.deploymentUrl && await marker(fetcher, job.deploymentUrl + '/_publisher-build.json', job);
@@ -214,7 +235,7 @@ export async function tick(env, { now = Date.now(), fetcher = globalThis.fetch, 
   if (!claimed) return;
   let outcome, deploymentUrl;
   try {
-    const response = await fetcher(env.DEPLOY_HOOK, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000) });
+    const response = await fetcher(env.DEPLOY_HOOK, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10_000) });
     if (!response.ok) outcome = 'rejected';
     else {
       const data = await response.json();

@@ -352,7 +352,98 @@ test('production matching marker is the only live proof; immutable marker or hoo
   await run(NOW + 2, markers(job, {}, polls));
   assert.equal((await status(env)).status, 'live');
   assert.deepEqual(polls.map(p => p.url), [DEPLOYMENT + '/_publisher-build.json', PRODUCTION_MARKER]);
-  assert.ok(polls.every(p => p.options.cache === 'no-store' && p.options.redirect === 'error'));
+  assert.ok(polls.every(p => p.options.cache === 'no-store' && p.options.redirect === 'manual'));
+});
+
+test('Worker outbound hook and marker requests use supported manual redirects', async () => {
+  const { env, run, fetcher } = fixture();
+  const calls = [];
+  const runtime = async (url, options, response) => {
+    assert.equal(options.redirect, 'manual');
+    calls.push({ url, options });
+    return response ? response(url, options) : fetcher(url, options);
+  };
+  await enqueue(env, NOW); await run(NOW, runtime);
+  const job = (await start(env)).result; await action(env, 'complete', job.id);
+  await run(NOW + 1, (url, options) => runtime(url, options, markers(job)));
+  assert.equal((await status(env)).status, 'live');
+  assert.equal(calls.length, 3);
+});
+
+test('redirects cannot trigger a rebuild or serve as production proof', async () => {
+  const rejected = fixture(); await enqueue(rejected.env, NOW);
+  const hookCalls = [];
+  await rejected.run(NOW, async (url, options) => {
+    hookCalls.push({ url, options });
+    assert.equal(options.redirect, 'manual');
+    return new Response('', { status: 302, headers: { location: 'https://elsewhere.test/' } });
+  });
+  assert.equal(hookCalls.length, 1);
+  assert.equal((await status(rejected.env)).active, null);
+  assert.match((await status(rejected.env)).error, /构建触发失败/);
+  const { env, run } = fixture(); await enqueue(env, NOW); await run();
+  const job = (await start(env)).result; await action(env, 'complete', job.id);
+  const polls = [];
+  await run(NOW + 1, async (url, options) => {
+    polls.push({ url, options });
+    assert.equal(options.redirect, 'manual');
+    return Response.json(job, { status: 302, headers: { location: 'https://elsewhere.test/' } });
+  });
+  assert.equal(polls.length, 2);
+  assert.equal((await status(env)).publishedRevision, 0);
+  assert.equal((await status(env)).status, 'deploying');
+});
+
+test('late verified deployment recovers after timeout without discarding newer or confirmed work', async () => {
+  for (const phase of ['waiting', 'unbound', 'newer-unbound', 'confirmed', 'building']) {
+    const { env, run, bucket } = fixture(); await enqueue(env, NOW); await run();
+    const job = (await start(env)).result; await action(env, 'complete', job.id);
+    const expired = NOW + TIMEOUTS.deploying + 1;
+    await run(expired);
+    assert.equal(stored(env).last.status, 'failed');
+    if (phase === 'newer-unbound') await enqueue(env, expired + 1);
+    if (phase !== 'waiting') {
+      if (phase.includes('unbound')) await run(expired + 60_000, async () => new Response('network unavailable', { status: 200 }));
+      else await run(expired + 60_000);
+      if (phase === 'building') await start(env, expired + 60_000);
+    }
+    const current = (await status(env)).active;
+    await run(expired + 60_001, markers(job));
+    const state = await status(env);
+    assert.equal(state.publishedRevision, 1, phase);
+    assert.equal(stored(env).productionVerified, true, phase);
+    assert.equal(state.last.status, 'live', phase);
+    if (['waiting', 'unbound'].includes(phase)) {
+      assert.equal(state.active, null, phase); assert.equal(state.status, 'live', phase);
+      assert.equal(state.attempts, 0); assert.equal(state.nextRetryAt, null); assert.equal(state.error, null);
+    } else {
+      assert.equal(state.active.id, current.id, phase);
+      assert.equal(state.status, current.status, phase);
+    }
+    assert.equal(state.requestedRevision, phase === 'newer-unbound' ? 2 : 1);
+    assert.equal(bucket.calls.length, 0);
+  }
+});
+
+test('late deployment needs both exact markers and preserves a concurrent enqueue', async () => {
+  const { env, run, bucket } = fixture(); await enqueue(env, NOW); await run();
+  const job = (await start(env)).result; await action(env, 'complete', job.id);
+  const expired = NOW + TIMEOUTS.deploying + 1;
+  await run(expired);
+  for (const proof of [{ immutable: false }, { production: false }, { immutableRevision: 0 }, { productionRevision: 0 }]) {
+    await run(expired + 1, markers(job, proof));
+    assert.equal((await status(env)).publishedRevision, 0);
+    assert.equal(stored(env).last.status, 'failed');
+  }
+  let once = true;
+  bucket.hook = async (method, key) => {
+    if (key === STATE_KEY && once) { once = false; await enqueue(env, expired + 2); }
+  };
+  await run(expired + 3, markers(job));
+  const state = await status(env);
+  assert.equal(state.publishedRevision, 1); assert.equal(state.requestedRevision, 2);
+  assert.equal(state.status, 'queued'); assert.equal(state.active, null);
+  assert.equal(bucket.calls.length, 0);
 });
 
 test('later production mismatch withdraws live proof without decreasing the internal published revision', async () => {

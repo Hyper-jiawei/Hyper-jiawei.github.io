@@ -29,7 +29,7 @@ test('Chrome publisher exercises real Worker upload queue, stage callbacks, veri
       }
       const name = pathname === '/publish/' ? 'index.html' : pathname.replace(/^\/publish\//, '');
       if (!/^[\w.-]+$/.test(name)) { res.writeHead(404); res.end(); return; }
-      const source = name === 'album-yaml.js' ? new URL('../../node_modules/js-yaml/dist/js-yaml.mjs', shell) : name === 'photo-exif.js' ? new URL('../../node_modules/exifr/dist/full.esm.mjs', shell) : new URL(name, shell);
+      const source = name === 'album-yaml.js' ? new URL('../../node_modules/js-yaml/dist/js-yaml.mjs', shell) : name === 'photo-exif.js' ? new URL('../../node_modules/exifr/dist/full.esm.mjs', shell) : name === 'photo-heic.js' ? new URL('../../node_modules/libheif-js/libheif-wasm/libheif-bundle.mjs', shell) : new URL(name, shell);
       res.writeHead(200, { 'content-type': name.endsWith('.html') ? 'text/html' : name.endsWith('.css') ? 'text/css' : /\.(mjs|js)$/.test(name) ? 'text/javascript' : 'application/octet-stream' }); res.end(await readFile(source));
     } catch { if (!res.headersSent) res.writeHead(500); res.end(); }
   });
