@@ -1,0 +1,424 @@
+{
+  "20c842e1cce5": {
+    "coordinates": {
+      "lat": 31.200275,
+      "lon": 121.196167
+    },
+    "location": "上海市青浦区重固镇"
+  },
+  "c74bdf834cd8": {
+    "coordinates": {
+      "lat": 31.203619,
+      "lon": 121.218528
+    },
+    "location": "上海市青浦区华新镇凤溪"
+  },
+  "5addf6f138a3": {
+    "coordinates": {
+      "lat": 31.202469,
+      "lon": 121.221047
+    },
+    "location": "上海市青浦区华新镇凤溪"
+  },
+  "fda33544b183": {
+    "coordinates": {
+      "lat": 31.22465,
+      "lon": 121.441131
+    },
+    "location": "上海市静安区静安寺街道永源浜静安寺广场"
+  },
+  "b6f4bbd3f1db": {
+    "coordinates": {
+      "lat": 31.224647,
+      "lon": 121.4411
+    },
+    "location": "上海市静安区静安寺街道永源浜静安寺广场"
+  },
+  "dfffc99bbfd4": {
+    "coordinates": {
+      "lat": 31.224611,
+      "lon": 121.441161
+    },
+    "location": "上海市静安区静安寺街道永源浜静安寺广场"
+  },
+  "cf238137f7bf": {
+    "coordinates": {
+      "lat": 31.224681,
+      "lon": 121.441117
+    },
+    "location": "上海市静安区静安寺街道永源浜静安寺广场"
+  },
+  "66d564965e1c": {
+    "coordinates": null,
+    "location": null
+  },
+  "e29406536ef1": {
+    "coordinates": null,
+    "location": null
+  },
+  "5d47e9ca1c57": {
+    "coordinates": {
+      "lat": 31.222606,
+      "lon": 121.4356
+    },
+    "location": "上海市静安区静安寺街道永源浜梅家桥永源路"
+  },
+  "f4327358312a": {
+    "coordinates": null,
+    "location": null
+  },
+  "e3a336047e0f": {
+    "coordinates": {
+      "lat": 31.22515,
+      "lon": 121.439522
+    },
+    "location": "上海市静安区静安寺街道永源浜梅家桥愚园路218Hua Shi Pharmacy"
+  },
+  "a73edfb858b1": {
+    "coordinates": null,
+    "location": null
+  },
+  "e0261701bcac": {
+    "coordinates": null,
+    "location": null
+  },
+  "d3c5ef91a7e7": {
+    "coordinates": null,
+    "location": null
+  },
+  "741b4451ffe5": {
+    "coordinates": null,
+    "location": null
+  },
+  "41ed5e849340": {
+    "coordinates": null,
+    "location": null
+  },
+  "02784ad34357": {
+    "coordinates": null,
+    "location": null
+  },
+  "446fa2e34c67": {
+    "coordinates": null,
+    "location": null
+  },
+  "4285dadd60f4": {
+    "coordinates": null,
+    "location": null
+  },
+  "b895fb9afdb7": {
+    "coordinates": null,
+    "location": null
+  },
+  "d781a8940143": {
+    "coordinates": null,
+    "location": null
+  },
+  "81e92829b7cd": {
+    "coordinates": null,
+    "location": null
+  },
+  "77ccd6c81baf": {
+    "coordinates": null,
+    "location": null
+  },
+  "a7f6731de0dd": {
+    "coordinates": null,
+    "location": null
+  },
+  "4310eb9590d7": {
+    "coordinates": null,
+    "location": null
+  },
+  "28936d1e3a72": {
+    "coordinates": null,
+    "location": null
+  },
+  "845ac0484603": {
+    "coordinates": null,
+    "location": null
+  },
+  "e7ab2b2d9ab5": {
+    "coordinates": null,
+    "location": null
+  },
+  "2ff39de64faf": {
+    "coordinates": null,
+    "location": null
+  },
+  "9cdc223ae29b": {
+    "coordinates": {
+      "lat": 31.224383,
+      "lon": 121.441125
+    },
+    "location": "上海市静安区静安寺街道永源浜静安寺广场"
+  },
+  "32f60b7eba94": {
+    "coordinates": null,
+    "location": null
+  },
+  "18ee4a77172e": {
+    "coordinates": null,
+    "location": null
+  },
+  "69c5f76e778b": {
+    "coordinates": {
+      "lat": 30.778781,
+      "lon": 114.210306
+    },
+    "location": "湖北省武汉市黄陂区T4环线"
+  },
+  "d3aaca84ec7c": {
+    "coordinates": {
+      "lat": 30.777878,
+      "lon": 114.212036
+    },
+    "location": "湖北省武汉市黄陂区T4环线"
+  },
+  "4d2e5b269a3f": {
+    "coordinates": {
+      "lat": 30.563061,
+      "lon": 114.326844
+    },
+    "location": "湖北省武汉市武昌区水果湖街道楚汉路"
+  },
+  "f50918f38b72": {
+    "coordinates": {
+      "lat": 30.579247,
+      "lon": 114.292014
+    },
+    "location": "湖北省武汉市江岸区一元街道沿江大道131号好百年飯店"
+  },
+  "48ec225d6391": {
+    "coordinates": {
+      "lat": 30.546883,
+      "lon": 114.297928
+    },
+    "location": "湖北省武汉市武昌区黄鹤楼街道"
+  },
+  "c0559f7ec04c": {
+    "coordinates": {
+      "lat": 30.589097,
+      "lon": 114.294906
+    },
+    "location": "湖北省武汉市江岸区一元街道洞庭社区鄱阳街"
+  },
+  "006611d9dff3": {
+    "coordinates": {
+      "lat": 30.51105,
+      "lon": 114.407897
+    },
+    "location": "湖北省武汉市洪山区东湖新技术开发区关东街道光谷社区南大门广场"
+  },
+  "5ffe0a12095a": {
+    "coordinates": {
+      "lat": 36.078914,
+      "lon": 120.341264
+    },
+    "location": "山东省青岛市市北区登州路街道青啤社区登州路561903 Cafe"
+  },
+  "b579df59e6a8": {
+    "coordinates": {
+      "lat": 37.4082,
+      "lon": 122.405
+    },
+    "location": "山东省威海市荣成市港西镇环海公路"
+  },
+  "d13aa34f69ae": {
+    "coordinates": {
+      "lat": 36.669481,
+      "lon": 116.985175
+    },
+    "location": "山东省济南市天桥区纬北路街道车站街"
+  },
+  "1d2eb8676da0": {
+    "coordinates": {
+      "lat": 34.751622,
+      "lon": 111.804817
+    },
+    "location": "河南省三门峡市渑池县G310"
+  },
+  "0d05cdd953a4": {
+    "coordinates": {
+      "lat": 36.187756,
+      "lon": 117.105644
+    },
+    "location": "山东省泰安市泰山区财源街道Taishan Station Sqaure"
+  },
+  "b4d440593209": {
+    "coordinates": {
+      "lat": 36.255081,
+      "lon": 117.099617
+    },
+    "location": "山东省泰安市泰山区泰前街道天街"
+  },
+  "39e904fc6b78": {
+    "coordinates": null,
+    "location": null
+  },
+  "231afd38997f": {
+    "coordinates": {
+      "lat": 34.283006,
+      "lon": 108.071756
+    },
+    "location": "陕西省咸阳市杨陵区杨陵街道孟杨路西北农林科技大学（北校区）"
+  },
+  "a8cf580fe7df": {
+    "coordinates": {
+      "lat": 34.478797,
+      "lon": 110.082536
+    },
+    "location": "陕西省渭南市华阴市天梯（华山三险之一）Viewpoint"
+  },
+  "43cc7b620945": {
+    "coordinates": {
+      "lat": 34.478631,
+      "lon": 110.032892
+    },
+    "location": "陕西省渭南市华阴市瓮峪旅游公路"
+  },
+  "3ce9df0d5a76": {
+    "coordinates": {
+      "lat": 39.894664,
+      "lon": 116.123886
+    },
+    "location": "北京市门头沟区永定镇景观车道石龙阳光大厦"
+  },
+  "8b858d9e99ba": {
+    "coordinates": {
+      "lat": 39.905194,
+      "lon": 116.114175
+    },
+    "location": "北京市门头沟区永定镇金安路辅路"
+  },
+  "969ab8445053": {
+    "coordinates": {
+      "lat": 39.895489,
+      "lon": 116.123719
+    },
+    "location": "北京市门头沟区永定镇莲石湖西路"
+  },
+  "a20346a61e1e": {
+    "coordinates": {
+      "lat": 39.893856,
+      "lon": 116.122489
+    },
+    "location": "北京市门头沟区永定镇景观车道"
+  },
+  "dfe41c877f29": {
+    "coordinates": {
+      "lat": 39.894528,
+      "lon": 116.123825
+    },
+    "location": "北京市门头沟区永定镇景观车道石龙创新大厦"
+  },
+  "2b2f68f5e81c": {
+    "coordinates": {
+      "lat": 39.895753,
+      "lon": 116.104522
+    },
+    "location": "北京市门头沟区永定镇东辛房街道永安路"
+  },
+  "ddcb39b9b55b": {
+    "coordinates": {
+      "lat": 39.894089,
+      "lon": 116.117189
+    },
+    "location": "北京市门头沟区永定镇东辛房街道新城大街"
+  },
+  "17d8949fbdb9": {
+    "coordinates": {
+      "lat": 39.896164,
+      "lon": 116.101219
+    },
+    "location": "北京市门头沟区永定镇东辛房街道永安路"
+  },
+  "312df178fafb": {
+    "coordinates": {
+      "lat": 39.895447,
+      "lon": 116.109664
+    },
+    "location": "北京市门头沟区永定镇东辛房街道永安路"
+  },
+  "38f83c51ae28": {
+    "coordinates": {
+      "lat": 39.510811,
+      "lon": 116.404792
+    },
+    "location": "河北省北京市大兴区九州镇大兴南航城天兴五街66号A08/A09"
+  },
+  "06934dc05392": {
+    "coordinates": {
+      "lat": 31.235747,
+      "lon": 121.501267
+    },
+    "location": "上海市浦东新区陆家嘴街道陆家嘴银城中路501上海中心大厦"
+  },
+  "5340396bd59a": {
+    "coordinates": {
+      "lat": 31.226689,
+      "lon": 121.447814
+    },
+    "location": "上海市静安区南京西路街道南京西路"
+  },
+  "a491fb1a67c2": {
+    "coordinates": {
+      "lat": 31.196547,
+      "lon": 121.32425
+    },
+    "location": "上海市闵行区新虹街道申昆路2号航站楼"
+  },
+  "12d957aa0ca3": {
+    "coordinates": {
+      "lat": 31.260881,
+      "lon": 121.557014
+    },
+    "location": "上海市浦东新区金杨新村街道居家桥金浜浦东大道"
+  },
+  "435f3f5fce82": {
+    "coordinates": null,
+    "location": null
+  },
+  "42ad8c351403": {
+    "coordinates": {
+      "lat": 31.241981,
+      "lon": 121.524758
+    },
+    "location": "上海市浦东新区陆家嘴街道乳山路上海海事职业技术学院"
+  },
+  "ba9f6f78d103": {
+    "coordinates": {
+      "lat": 31.235661,
+      "lon": 121.466453
+    },
+    "location": "上海市黄浦区上海市南京东路街道定兴社区黄河路长江剧场"
+  },
+  "d6ecae0320ff": {
+    "coordinates": {
+      "lat": 31.241719,
+      "lon": 121.5252
+    },
+    "location": "上海市浦东新区陆家嘴街道源深路168麥新格酒店"
+  },
+  "60302d49f1e8": {
+    "coordinates": {
+      "lat": 31.258567,
+      "lon": 121.554917
+    },
+    "location": "上海市浦东新区金杨新村街道居家桥金浜龙居路"
+  },
+  "e27c5840febc": {
+    "coordinates": {
+      "lat": 31.24265,
+      "lon": 121.525361
+    },
+    "location": "上海市浦东新区洋泾街道源深路"
+  },
+  "715cc9d6a147": {
+    "coordinates": {
+      "lat": 31.231922,
+      "lon": 121.493706
+    },
+    "location": "上海市黄浦区小东门街道陆家渡人民路隧道"
+  }
+}

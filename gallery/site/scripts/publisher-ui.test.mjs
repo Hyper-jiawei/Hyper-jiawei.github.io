@@ -7,10 +7,10 @@ import { load, CORE_SCHEMA } from 'js-yaml';
 const enabled = process.env.PUBLISHER_BROWSER_TEST === '1';
 const shell = new URL('../public/publish/', import.meta.url);
 
-test('publisher shell exposes stage/queue checks and only caches safe v13 modules', async () => {
+test('publisher shell exposes stage/queue checks and only caches safe v14 modules', async () => {
   const html = await readFile(new URL('index.html', shell), 'utf8'), sw = await readFile(new URL('sw.js', shell), 'utf8');
   for (const id of ['publishTasks', 'buildStatus', 'buildQueue', 'buildChecked', 'checkBuild', 'retryBuild', 'taskList', 'taskAnnouncement', 'taskSummary']) assert.ok(html.includes(`id="${id}"`));
-  assert.match(sw, /hyper-publish-v13/); assert.match(sw, /'\.\/upload-queue\.mjs'/); assert.match(sw, /'\.\/rebuild-status\.mjs'/); assert.match(sw, /'\.\/heic-preview\.mjs'/); assert.match(sw, /'\.\/photo-place\.mjs'/);
+  assert.match(sw, /hyper-publish-v14/); assert.match(sw, /'\.\/upload-queue\.mjs'/); assert.match(sw, /'\.\/rebuild-status\.mjs'/); assert.match(sw, /'\.\/heic-preview\.mjs'/); assert.match(sw, /'\.\/photo-place\.mjs'/);
   assert.equal(/addAll\(SHELL\)/.test(sw), true); assert.equal(/SHELL=\[[^\]]*photo-heic/.test(sw), false, 'HEIC decoder must not be precached');
   assert.equal(sw.includes('receipts'), false); assert.equal(sw.includes("'./api"), false);
   assert.match(html, /script-src 'self' 'wasm-unsafe-eval'/, 'HEIC decoder needs WebAssembly compilation');

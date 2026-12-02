@@ -98,7 +98,11 @@ test('upload timestamp changes retain processed-image reuse and refresh build me
     await assert.rejects(fs.access(path.join(content, 'trip/a.jpg')));
     await fs.mkdir(path.join(root, 'scripts'));
     await fs.symlink(new URL('../node_modules', import.meta.url).pathname, path.join(root, 'node_modules'), 'dir');
-    for (const name of ['build-images.mjs', 'heic-input.mjs', 'featured.mjs']) await fs.copyFile(new URL(name, import.meta.url), path.join(root, 'scripts', name));
+    for (const name of ['build-images.mjs', 'heic-input.mjs', 'featured.mjs', 'photo-locations.mjs']) await fs.copyFile(new URL(name, import.meta.url), path.join(root, 'scripts', name));
+    await fs.mkdir(path.join(root, 'public'), { recursive: true });
+    await fs.symlink(new URL('../public/publish', import.meta.url).pathname, path.join(root, 'public/publish'), 'dir');
+    await fs.mkdir(path.join(root, 'src/data'), { recursive: true });
+    await fs.writeFile(path.join(root, 'src/data/photo-locations.json'), JSON.stringify({ [KEY]: { coordinates: null, location: null } }));
     const build = () => promisify(execFile)(process.execPath, [path.join(root, 'scripts/build-images.mjs')], { env: { ...process.env, GALLERY_CONTENT: content }, timeout: 60000 });
     const first = await build();
     assert.match(first.stdout, /1 albums, 0 photos/);
@@ -178,7 +182,7 @@ test('page state changes when an album, its neighbours or catalogue number chang
 
 async function siteRoot() {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'album-pages-'));
-  for (const file of ['src/views/Album.astro', 'astro.config.mjs', 'package.json', 'package-lock.json', 'scripts/build-images.mjs', 'scripts/font-ranges.mjs', 'scripts/module-preloads.mjs']) {
+  for (const file of ['src/views/Album.astro', 'astro.config.mjs', 'package.json', 'package-lock.json', 'scripts/build-images.mjs', 'scripts/photo-locations.mjs', 'scripts/font-ranges.mjs', 'scripts/module-preloads.mjs']) {
     await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
     await fs.writeFile(path.join(root, file), file);
   }

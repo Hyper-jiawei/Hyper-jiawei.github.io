@@ -9,6 +9,8 @@ test('composeAddress builds a detailed Chinese address and dedupes municipalitie
   assert.equal(composeAddress({ address: { country: '中国', country_code: 'cn', state: '上海市', city: '上海市', district: '长宁区', road: '娄山关路' } }), '上海市长宁区娄山关路');
   assert.equal(composeAddress({ address: { country: '日本', country_code: 'jp', state: '東京都', city: '渋谷区', road: '神南', house_number: '1' } }), '日本, 東京都, 渋谷区, 神南, 1');
   assert.equal(composeAddress({ display_name: '某地, 某市' }), '某地, 某市');
+  assert.equal(composeAddress({ display_name: '楚汉路, 水果湖街道, 武昌区, 武汉市, 湖北省, 430062, 中国', address: { country_code: 'cn', country: '中国', state: '湖北省', city: '武昌区', suburb: '水果湖街道', road: '楚汉路', postcode: '430062' } }), '湖北省武汉市武昌区水果湖街道楚汉路');
+  assert.equal(composeAddress({ address: { country_code: 'cn', state: '湖北省', road: '沿江大道', house_number: '131号' } }), '湖北省沿江大道131号');
   assert.equal(composeAddress({}), '');
   assert.equal(composeAddress(null), '');
 });

@@ -13,6 +13,7 @@ import exifr from "exifr";
 import { featuredRank } from "./featured.mjs";
 import { IMAGE_RE, isHeic, imageInput } from "./heic-input.mjs";
 import { load as loadYaml } from "js-yaml";
+import { enrichLocations } from "./photo-locations.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CONTENT = path.resolve(ROOT, process.env.GALLERY_CONTENT ?? "../content");
@@ -785,6 +786,8 @@ async function main() {
     for (const album of albums) for (const photo of album.photos) photo.uploadedAt = uploadTimes[`${album.dir}/${photo.file}`] ?? null;
   }
   const published = albums.filter((a) => a.photos.length > 0);
+  const locations = JSON.parse(await fs.readFile(path.join(ROOT, 'src/data/photo-locations.json'), 'utf8'));
+  await enrichLocations(published, { root: ROOT, content: CONTENT, locations, r2Origin: process.env.R2_PUBLIC_BASE });
   published.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || a.title.localeCompare(b.title, "zh"));
 
   const covers = published.filter(a => !a.prepared).map((album) => album.photos.find((p) => p.file === album.cover) ?? album.photos[0]);

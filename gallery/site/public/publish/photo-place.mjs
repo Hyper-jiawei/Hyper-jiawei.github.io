@@ -13,14 +13,17 @@ export function composeAddress(result) {
   const fallback = typeof result?.display_name === 'string' ? result.display_name.trim() : '';
   if (!address || typeof address !== 'object') return fallback;
   const cn = address.country === '中国' || address.country_code === 'cn';
-  const parts = [cn ? '' : address.country, address.state, address.city, address.county, address.district,
-    address.suburb, address.town, address.village, address.road, address.house_number]
-    .filter(value => typeof value === 'string' && value.trim());
+  // Nominatim can omit the prefecture from address fields while retaining it in display_name.
+  const parts = cn && fallback.includes(',')
+    ? fallback.split(',').map(part => part.trim()).filter(part => part && part !== address.country && part !== '中国' && part !== address.postcode).reverse()
+    : [cn ? '' : address.country, address.state, address.state_district, address.city, address.county, address.district,
+      address.suburb, address.town, address.village, address.road, address.house_number]
+      .filter(value => typeof value === 'string' && value.trim());
   const dedup = [];
   for (const part of parts) if (dedup[dedup.length - 1] !== part) dedup.push(part);
   if (!dedup.length) return fallback;
   if (!cn) return dedup.join(', ');
-  if (address.house_number && dedup[dedup.length - 1] === address.house_number) dedup[dedup.length - 1] = `${address.house_number}号`;
+  if (address.house_number && dedup[dedup.length - 1] === address.house_number && !/号$/.test(address.house_number)) dedup[dedup.length - 1] = `${address.house_number}号`;
   return dedup.join('');
 }
 

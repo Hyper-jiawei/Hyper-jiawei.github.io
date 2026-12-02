@@ -30,7 +30,7 @@ async function referencedAssets(dist) {
 
 export async function rendererHash(root) {
   const sources = (await walk(path.join(root, 'src'))).filter(file => file !== 'data/gallery.json').map(file => 'src/' + file);
-  sources.push('astro.config.mjs', 'package.json', 'package-lock.json', 'scripts/build-images.mjs', 'scripts/font-ranges.mjs', 'scripts/module-preloads.mjs');
+  sources.push('astro.config.mjs', 'package.json', 'package-lock.json', 'scripts/build-images.mjs', 'scripts/photo-locations.mjs', 'scripts/font-ranges.mjs', 'scripts/module-preloads.mjs');
   return hash(await Promise.all(sources.map(async file => [file, hash(await fs.readFile(path.join(root, file)))])));
 }
 

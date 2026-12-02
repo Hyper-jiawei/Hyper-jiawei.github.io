@@ -5,7 +5,11 @@ test('mobile split album verifies raw bytes, generates HEIC previews and keeps o
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'hyper-mobile-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
   await fs.mkdir(path.join(root,'scripts'));await fs.mkdir(path.join(root,'content','phone'),{recursive:true});
   await fs.symlink(new URL('../node_modules',import.meta.url).pathname,path.join(root,'node_modules'),'dir');
-  for(const name of ['build-images.mjs','heic-input.mjs','featured.mjs'])await fs.copyFile(new URL('./'+name,import.meta.url),path.join(root,'scripts',name));
+  for(const name of ['build-images.mjs','heic-input.mjs','featured.mjs','photo-locations.mjs'])await fs.copyFile(new URL('./'+name,import.meta.url),path.join(root,'scripts',name));
+  await fs.mkdir(path.join(root,'public'),{recursive:true});
+  await fs.symlink(new URL('../public/publish',import.meta.url).pathname,path.join(root,'public/publish'),'dir');
+  await fs.mkdir(path.join(root,'src/data'),{recursive:true});
+  await fs.writeFile(path.join(root,'src/data/photo-locations.json'),'{}');
   const fixture=await fs.readFile(new URL('./fixtures/phone.heic',import.meta.url)),sha=crypto.createHash('sha1').update(`blob ${fixture.length}\0`).update(fixture).digest('hex');
   const manifest={repository:'Someone/original-pictures',path:'albums/phone/',commit:'a'.repeat(40),files:[{name:'手机.HEIC',sha,size:fixture.length}]};
   const source=path.join(root,'content/phone/_sources.json');await fs.writeFile(source,JSON.stringify(manifest));
@@ -31,7 +35,11 @@ test('Cloudflare Pages uses local WebP for zoom when an original exceeds 25 MiB'
   const album=path.join(root,'content','oversized');
   await fs.mkdir(path.join(root,'scripts'));await fs.mkdir(album,{recursive:true});
   await fs.symlink(new URL('../node_modules',import.meta.url).pathname,path.join(root,'node_modules'),'dir');
-  for(const name of ['build-images.mjs','heic-input.mjs','featured.mjs'])await fs.copyFile(new URL('./'+name,import.meta.url),path.join(root,'scripts',name));
+  for(const name of ['build-images.mjs','heic-input.mjs','featured.mjs','photo-locations.mjs'])await fs.copyFile(new URL('./'+name,import.meta.url),path.join(root,'scripts',name));
+  await fs.mkdir(path.join(root,'public'),{recursive:true});
+  await fs.symlink(new URL('../public/publish',import.meta.url).pathname,path.join(root,'public/publish'),'dir');
+  await fs.mkdir(path.join(root,'src/data'),{recursive:true});
+  await fs.writeFile(path.join(root,'src/data/photo-locations.json'),'{}');
   const photo=path.join(album,'大图.png');
   await sharp({create:{width:24,height:24,channels:3,background:'#fff'}}).png().toFile(photo);
   await fs.truncate(photo,25*1024**2+1);
